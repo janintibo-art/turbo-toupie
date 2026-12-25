@@ -1,0 +1,194 @@
+name: Compilation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+  OPENXR_VENDORS_VERSION: "5.2.1"
+
+jobs:
+  # Les deux versions Windows : écran et casque.
+  pc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+
+      - name: Cache de Godot
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Installer Godot et les modèles d'export
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd /tmp
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable
+          wget -q ${BASE}_linux.x86_64.zip -O godot.zip
+          unzip -q godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-bin/godot
+          wget -q ${BASE}_export_templates.tpz -O modeles.tpz
+          unzip -q modeles.tpz
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          rm -rf templates modeles.tpz godot.zip
+
+      - name: Fabriquer les sons et les musiques
+        run: |
+          python3 -m venv /tmp/sons
+          /tmp/sons/bin/pip install --quiet numpy scipy
+          /tmp/sons/bin/python tools/make_kart.py
+
+      - name: Importer les ressources
+        run: ~/godot-bin/godot --headless --import
+
+      - name: Essai automatique (un Grand Prix entier, des menus au podium)
+        run: timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai --coupe=0
+
+      - name: Exporter la version PC (.exe)
+        run: |
+          mkdir -p build/pc
+          ~/godot-bin/godot --headless --export-release "PC" build/pc/TurboToupie.exe
+          test -s build/pc/TurboToupie.exe
+          cd build/pc && zip -q -r ../TurboToupie_PC.zip .
+
+      - name: Exporter la version PC VR (.exe)
+        run: |
+          mkdir -p build/pcvr
+          ~/godot-bin/godot --headless --export-release "PC VR" build/pcvr/TurboToupie_VR.exe
+          test -s build/pcvr/TurboToupie_VR.exe
+          cd build/pcvr && zip -q -r ../TurboToupie_PC_VR.zip .
+
+      - name: Garder les fichiers
+        uses: actions/upload-artifact@v6
+        with:
+          name: pc
+          path: build/*.zip
+
+  # La version pour Meta Quest 3, sans PC.
+  quest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+
+      - name: Cache de Godot
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Installer Godot et les modèles d'export
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd /tmp
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable
+          wget -q ${BASE}_linux.x86_64.zip -O godot.zip
+          unzip -q godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-bin/godot
+          wget -q ${BASE}_export_templates.tpz -O modeles.tpz
+          unzip -q modeles.tpz
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          rm -rf templates modeles.tpz godot.zip
+
+      - name: Fabriquer les sons et les musiques
+        run: |
+          python3 -m venv /tmp/sons
+          /tmp/sons/bin/pip install --quiet numpy scipy
+          /tmp/sons/bin/python tools/make_kart.py
+
+      - name: Clé jetable (créée à chaque compilation, jamais dans le dépôt)
+        run: |
+          MDP=$(openssl rand -hex 20)
+          echo "::add-mask::$MDP"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/cle.jks" -storetype PKCS12 -alias cle -keyalg RSA -keysize 2048 -validity 10000 -storepass "$MDP" -keypass "$MDP" -dname "CN=Cle jetable" > /dev/null 2>&1
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/cle.jks"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=cle"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$MDP"
+          } >> "$GITHUB_ENV"
+
+      - name: Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Réglages Android de l'éditeur
+        run: |
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_SDK_ROOT" "$JAVA_HOME" > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres
+
+      - name: Ajouter le plugin OpenXR pour Quest
+        run: |
+          wget -q https://github.com/GodotVR/godot_openxr_vendors/releases/download/${OPENXR_VENDORS_VERSION}-stable/godotopenxrvendorsaddon.zip
+          unzip -q godotopenxrvendorsaddon.zip
+          mkdir -p addons
+          mv asset/addons/godotopenxrvendors addons/
+          rm -rf asset godotopenxrvendorsaddon.zip
+
+      - name: Importer les ressources
+        run: |
+          ~/godot-bin/godot --headless --import
+          ~/godot-bin/godot --headless --import
+
+      - name: Exporter la version Quest 3 (.apk)
+        run: |
+          mkdir -p build/quest
+          ~/godot-bin/godot --headless --install-android-build-template --export-debug "Quest" build/quest/TurboToupie_Quest3.apk
+          test -s build/quest/TurboToupie_Quest3.apk
+
+      - name: Vérifier l'APK
+        run: |
+          OUTILS=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | tail -1)
+          "$OUTILS/aapt2" dump badging build/quest/TurboToupie_Quest3.apk | grep -E "^package|application-label:|native-code|vr.headtracking|application:"
+          "$OUTILS/apksigner" verify build/quest/TurboToupie_Quest3.apk
+
+      - name: Garder l'APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: quest
+          path: build/quest/TurboToupie_Quest3.apk
+
+  # La page de téléchargement : toujours les trois fichiers de la même compilation.
+  publier:
+    needs: [pc, quest]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reprendre les fichiers
+        uses: actions/download-artifact@v8
+        with:
+          path: fichiers
+
+      - name: Publier la page « dernier »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'NOTES'
+          | Pour jouer sur | Télécharger |
+          |---|---|
+          | PC, sur l'écran | **TurboToupie_PC.zip** : dézippe, puis lance TurboToupie.exe |
+          | PC avec un casque VR | **TurboToupie_PC_VR.zip** : allume le casque et SteamVR ou Meta Quest Link, puis lance TurboToupie_VR.exe |
+          | Meta Quest 3, sans PC | **TurboToupie_Quest3.apk** : à installer avec SideQuest |
+
+          Windows peut afficher un avertissement au premier lancement, car le jeu n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+          Quest : pour une mise à jour, désinstalle d'abord l'ancienne version.
+          NOTES
+          gh release delete dernier --yes --cleanup-tag || true
+          gh release create dernier fichiers/pc/*.zip fichiers/quest/*.apk --target "$GITHUB_SHA" \
+            --title "Turbo Toupie 1.0 (compilation ${{ github.run_number }})" --notes-file notes.md
