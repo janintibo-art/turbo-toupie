@@ -126,6 +126,7 @@ func preparer(p_index: int, p_diff: int, pilote: int, p_manche: int, p_regles :=
 	regles = {"mode": "course", "tours": 3, "rivaux": 7, "vitesse": 1, "objets": 1, "ferocite": 1, "miroir": false, "coeurs": 4, "style": 0, "pouvoirs": true, "humains": []}
 	regles.merge(p_regles, true)
 	mode = regles["mode"]
+	en_reseau = regles.get("reseau", false)
 	tours = regles["tours"]
 	tube = def.get("tube", 0.0)
 	complet = def.get("complet", false)
@@ -412,6 +413,11 @@ func _route() -> void:
 
 
 var _mat_route: ShaderMaterial
+## Wifi : reflet = cet appareil affiche seulement la course calculée par l'hôte.
+var reflet := false
+var en_reseau := false
+var _dernier_id := 0
+var _reflets := [{}, {}, {}]
 var _g0 := Vector2.ZERO
 var _gn := Vector2i.ZERO
 var _gh := PackedFloat32Array()
@@ -698,7 +704,7 @@ func _maj_betes(delta: float) -> void:
 		var a: float = bob * e["w"] + e["ph"]
 		e["x"] = sin(a) * 8.0
 		e["fuite"] = maxf(0.0, e["fuite"] - delta)
-		for k in karts:
+		for k in ([] if reflet else karts):
 			if e["fuite"] <= 0.0 and k["h"] < 1.3 and absf(_ecart(k["d"], e["d"])) < 1.7 and absf(_dx(k["x"], e["x"])) < 1.7:
 				# Elle s'envole en rouspétant et revient plus loin ; le kart part en toupie, sauf s'il est protégé.
 				e["fuite"] = 2.2
@@ -805,7 +811,7 @@ func _grille() -> void:
 		bulle.material_override = bm
 		bulle.visible = false
 		n.add_child(bulle)
-		var k := {"p": ordre[place], "nom": p["nom"], "n": n, "m": m, "fum": fum, "bulle": bulle, "moi": ici, "humain": not h.is_empty(), "id": h.get("id", 0), "joueur": 0, "look": h.get("look", {}), "ev": {},
+		var k := {"p": ordre[place], "nom": p["nom"], "n": n, "m": m, "fum": fum, "bulle": bulle, "moi": ici, "humain": not h.is_empty(), "id": h.get("id", 0), "joueur": 0, "ecran": ici and h.get("ecran", true), "look": h.get("look", {}), "ev": {},
 			"d": -6.0 - place * 5.0, "x": -4.0 if place % 2 == 0 else 4.0, "cap": 0.0, "h": 0.0, "vh": 0.0, "v": 0.0, "der": 0.0, "charge": 0.0,
 			"elan": 0.0, "force": 1.0, "vrille": 0.0, "colle": 0.0, "bul_t": 0.0, "com": 0.0, "pieces": 0, "obj": "", "obj_t": 0.0, "nb": 0, "fin": 0.0, "place": place + 1,
 			"braq": 0.0, "vis": 0.0, "ligne": randf_range(-1.0, 1.0) * (PI * tube * 0.6 if complet else demi_route / 3.0), "niv": 1.0, "tick": randf() * TAU, "appui": false, "figure": 0.0, "repit": 0.0,
@@ -820,7 +826,7 @@ func _grille() -> void:
 				var c: Color = EQUIPES[k["equipe"]]["c"]
 				var rond := Jouet.pose(n, Jouet.forme([["anneau", Vector3.ZERO, Vector3(3.6, 0.5, 3.6), c]]), Jouet.mat_lueur(), false)
 				rond.position.y = 0.06
-			if not k["moi"] and regles["style"] != 2:
+			if not k["ecran"] and regles["style"] != 2:
 				var rouge: Color = EQUIPES[k["equipe"]]["c"] if k["equipe"] >= 0 else Color("FF3B5C")
 				var coeur := Jouet.forme([["boule", Vector3(-0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), rouge], ["boule", Vector3(0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), rouge], ["boite", Vector3(0, -0.02, 0), Vector3(0.3, 0.3, 0.2), rouge, Vector3(0, 0, 45)]])
 				var support := Node3D.new()
@@ -1053,6 +1059,7 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: fl
 				k["saut_g"] = false
 				k["pouv"] = 0.0
 				_ondes.append(_onde(k))
+				_ev.get_or_add("ondes", []).append(k["p"])
 				_ev["impact_saut"] = (k["n"] as Node3D).global_position
 				for q in karts.duplicate():
 					if q["p"] != k["p"] and absf(_ecart(q["d"], k["d"])) < 13.0 and q["h"] < 2.5:
@@ -1148,8 +1155,8 @@ func _utiliser(k: Dictionary) -> void:
 		k["obj"] = ""
 	if k["moi"]:
 		k["ev"]["use"] = o
-	elif absf(_ecart(k["d"], dist)) < 75.0:
-		_ev.get_or_add("autres", []).append([o, (k["n"] as Node3D).global_position])
+	if not k["ecran"] and (en_reseau or absf(_ecart(k["d"], dist)) < 75.0):
+		_ev.get_or_add("autres", []).append([o, (k["n"] as Node3D).global_position, k["p"]])
 	match o:
 		"fusee", "fusees":
 			k["elan"] = 1.5
@@ -1195,6 +1202,7 @@ func _utiliser(k: Dictionary) -> void:
 			_ev["rayon"] = true
 		"klaxon":
 			_ondes.append(_onde(k))
+			_ev.get_or_add("ondes", []).append(k["p"])
 			for q in karts:
 				if q["p"] != k["p"] and absf(_ecart(q["d"], k["d"])) < 17.0:
 					_toucher(q, k)
@@ -1203,7 +1211,7 @@ func _utiliser(k: Dictionary) -> void:
 					if e["de"]["p"] != k["p"] and absf(_ecart(e["d"], k["d"])) < 24.0:
 						e["n"].queue_free()
 						l.erase(e)
-			if absf(_ecart(k["d"], dist)) < 80.0:
+			if en_reseau or absf(_ecart(k["d"], dist)) < 80.0:
 				_ev["klaxon"] = (k["n"] as Node3D).global_position
 		"meteore":
 			var c = null
@@ -1255,6 +1263,7 @@ func coup_special(k: Dictionary) -> void:
 			k["elan"] = 1.8
 			if c != null and absf(_avance(c, k)) < 80.0 and c["chute"] <= 0.0 and c["vol"] == null:
 				vivant.langue(k, c)
+				_ev.get_or_add("langues", []).append([k["p"], c["p"]])
 				c["v"] *= 0.55
 				_voler_objet(k, c)
 				if mode == "bagarre":
@@ -1310,21 +1319,21 @@ func _perdre_couronne(par: Variant) -> void:
 func _prendre_couronne(k: Dictionary) -> void:
 	porteur = k
 	k["repit"] = maxf(k["repit"], 1.5)
-	_ev["couronne"] = [k["nom"], k["moi"]]
+	_ev["couronne"] = [k["nom"], k["ecran"]]
 
 
 func _maj_couronne(delta: float) -> void:
 	if _couronne == null:
 		return
 	if porteur != null:
-		if phase == "race":
+		if phase == "race" and not reflet:
 			porteur["or"] += delta
 		var n: Node3D = porteur["n"]
-		_couronne.global_transform = Transform3D(n.global_basis.orthonormalized() * Basis(Vector3.UP, bob * 2.0), n.global_position + n.global_basis.y * (2.5 if not (porteur["moi"] and dedans) else 3.4))
+		_couronne.global_transform = Transform3D(n.global_basis.orthonormalized() * Basis(Vector3.UP, bob * 2.0), n.global_position + n.global_basis.y * (2.5 if not (porteur["ecran"] and dedans) else 3.4))
 		return
 	_couronne.transform = _sur(couronne_d, couronne_x, 1.0 + 0.25 * sin(bob * 3.0))
 	_couronne.basis = _couronne.basis * Basis(Vector3.UP, bob * 2.0) * Basis.from_scale(Vector3.ONE * 1.6)
-	for k in karts:
+	for k in ([] if reflet else karts):
 		if absf(_ecart(k["d"], couronne_d)) < 2.4 and absf(_dx(k["x"], couronne_x)) < 2.4 and k["vrille"] <= 0.0:
 			_prendre_couronne(k)
 			return
@@ -1394,6 +1403,8 @@ func _devant(k: Dictionary) -> Variant:
 
 ## Un kart est touché ; rend faux s'il est protégé. vrille = il part en toupie et perd des pièces.
 func _toucher(k: Dictionary, par: Variant, vrille := true) -> bool:
+	if reflet:
+		return false
 	if k["com"] > 0.0 or k["fin"] > 0.0 or (vrille and k["repit"] > 0.0) or k["chute"] > 0.0 or k["vol"] != null:
 		return false
 	if k["pouv"] > 0.0 and k["genre"] in ["renard", "robot", "ours", "chat", "hibou"]:
@@ -1428,14 +1439,40 @@ func _toucher(k: Dictionary, par: Variant, vrille := true) -> bool:
 			for i in k["coeurs_n"].size():
 				k["coeurs_n"][i].visible = i < k["coeurs"]
 	if k["moi"]:
-		k["ev"]["touche"] = par["nom"] if par != null and not par["moi"] else ""
-	elif par != null and par["moi"]:
+		k["ev"]["touche"] = par["nom"] if par != null and par["p"] != k["p"] else ""
+	if par != null and par["moi"] and par["p"] != k["p"]:
 		par["ev"]["bravo"] = k["nom"]
 	_ev.get_or_add("cris", []).append(["aie", k["p"], (k["n"] as Node3D).global_position])
 	if par != null:
 		_ev["cris"].append(["joie", par["p"], (par["n"] as Node3D).global_position])
 	_ev.get_or_add("boum", []).append((k["n"] as Node3D).global_position + Vector3.UP)
 	return true
+
+
+func _pose_tir(type: String, d: float, x: float) -> Transform3D:
+	var t := _sur(d, x, 1.0 + (absf(sin(bob * 9.0)) * 0.5 if type != "boomerang" else 0.3))
+	if type != "abeille":
+		t.basis = t.basis * (Basis(Vector3.UP, bob * 22.0) if type == "boomerang" else Basis(Vector3.RIGHT, -bob * 14.0))
+	return t
+
+
+func _pose_meteore(rond: Node3D, roc: Node3D, d: float, x: float, reste: float) -> void:
+	rond.transform = _sur(d, x, 0.08)
+	rond.scale = Vector3.ONE * (1.0 + 0.12 * sin(bob * 16.0))
+	var t := _sur(d, x, 0.6)
+	var h := clampf(reste / 1.1, 0.0, 1.0)
+	roc.visible = reste < 1.1
+	roc.transform = Transform3D(t.basis * Basis(Vector3(1, 0.4, 0).normalized(), bob * 7.0) * Basis.from_scale(Vector3.ONE * 2.2), t.origin + Vector3(26, 70, 18) * h)
+
+
+func _maj_ondes(delta: float) -> void:
+	for e in _ondes.duplicate():
+		e["t"] += delta * 2.2
+		e["n"].global_transform = Transform3D((e["k"]["n"] as Node3D).global_basis.orthonormalized() * Basis.from_scale(Vector3(1, 0.5, 1) * lerpf(1.5, 17.0, e["t"])), e["k"]["n"].global_position + Vector3.UP * 0.8)
+		e["m"].albedo_color.a = 0.8 * (1.0 - e["t"])
+		if e["t"] >= 1.0:
+			e["n"].queue_free()
+			_ondes.erase(e)
 
 
 func _maj_objets(delta: float) -> void:
@@ -1494,9 +1531,7 @@ func _maj_objets(delta: float) -> void:
 			elif absf(e["x"]) > mur:
 				e["x"] = signf(e["x"]) * mur
 				e["vx"] = -signf(e["x"]) * minf(absf(e["vx"]) * 0.8, 40.0)
-		e["n"].transform = _sur(e["d"], e["x"], 1.0 + (absf(sin(bob * 9.0)) * 0.5 if e["type"] != "boomerang" else 0.3))
-		if e["type"] != "abeille":
-			e["n"].basis = e["n"].basis * (Basis(Vector3.UP, bob * 22.0) if e["type"] == "boomerang" else Basis(Vector3.RIGHT, -bob * 14.0))
+		e["n"].transform = _pose_tir(e["type"], e["d"], e["x"])
 		var fini: bool = e["vie"] <= 0.0
 		for k in karts:
 			if fini or (k == e["de"] and (e["type"] != "ballon" or e["vie"] > 6.0)) or (e["type"] == "abeille" and cible != null and k != cible):
@@ -1508,13 +1543,7 @@ func _maj_objets(delta: float) -> void:
 		if fini:
 			e["n"].queue_free()
 			_tirs.erase(e)
-	for e in _ondes.duplicate():
-		e["t"] += delta * 2.2
-		e["n"].global_transform = Transform3D((e["k"]["n"] as Node3D).global_basis.orthonormalized() * Basis.from_scale(Vector3(1, 0.5, 1) * lerpf(1.5, 17.0, e["t"])), e["k"]["n"].global_position + Vector3.UP * 0.8)
-		e["m"].albedo_color.a = 0.8 * (1.0 - e["t"])
-		if e["t"] >= 1.0:
-			e["n"].queue_free()
-			_ondes.erase(e)
+	_maj_ondes(delta)
 	for e in _meteores.duplicate():
 		if e["t"] > 2.55 and e["t"] - delta <= 2.55:
 			_ev["siffle"] = _sur(e["d"], e["x"], 3.0).origin
@@ -1524,17 +1553,12 @@ func _maj_objets(delta: float) -> void:
 			# Il vise le premier, puis le point de chute se fige : freiner ou accélérer permet d'y échapper.
 			e["d"] = c["d"] + c["v"] * 0.75
 			e["x"] = c["x"]
-		e["rond"].transform = _sur(e["d"], e["x"], 0.08)
-		e["rond"].scale = Vector3.ONE * (1.0 + 0.12 * sin(bob * 16.0))
-		var t := _sur(e["d"], e["x"], 0.6)
-		var h := clampf(e["t"] / 1.1, 0.0, 1.0)
-		e["roc"].visible = e["t"] < 1.1
-		e["roc"].transform = Transform3D(t.basis * Basis(Vector3(1, 0.4, 0).normalized(), bob * 7.0) * Basis.from_scale(Vector3.ONE * 2.2), t.origin + Vector3(26, 70, 18) * h)
+		_pose_meteore(e["rond"], e["roc"], e["d"], e["x"], e["t"])
 		if e["t"] <= 0.0:
 			for k in karts:
 				if absf(_ecart(k["d"], e["d"])) < 7.0 and absf(_dx(k["x"], e["x"])) < 7.0:
 					_toucher(k, e["de"])
-			_ev["impact"] = t.origin
+			_ev["impact"] = _sur(e["d"], e["x"], 0.6).origin
 			e["rond"].queue_free()
 			e["roc"].queue_free()
 			_meteores.erase(e)
@@ -1731,6 +1755,75 @@ func avancer(delta: float, ordres: Array) -> Dictionary:
 	return _ev
 
 
+## Wifi, sur les appareils qui n'hébergent pas : les positions sont déjà posées par KartReflet ; ici, tout ce qui s'anime.
+func suivre(delta: float, commun: Dictionary, a_moi: Dictionary, braq: float) -> Dictionary:
+	_ev = commun
+	moi["ev"] = a_moi
+	moi["braq"] = braq if moi["fin"] <= 0.0 else moi["braq"]
+	for c in ["couronne", "sortie"]:
+		if _ev.has(c):
+			_ev[c][1] = _ev[c][0] == moi["nom"]
+	if _ev.has("autres"):
+		_ev["autres"] = _ev["autres"].filter(func(e): return e[2] != moi["p"])
+	var qui := {}
+	for k in karts + sortis:
+		qui[k["p"]] = k
+		for i in k["coeurs_n"].size():
+			k["coeurs_n"][i].visible = i < k["coeurs"]
+		# Tarte sur la figure, nuage au-dessus de la tête.
+		for e in [["creme", "creme"], ["colle", "nuage"]]:
+			var n = k.get("vu_" + e[0])
+			if k[e[0]] > 0.0 and n == null:
+				n = Jouet.pose(k["m"]["pilote"] if e[0] == "creme" else k["n"], _mesh[e[1]], null, false)
+				n.position = Vector3(0, 0.98, -0.42) if e[0] == "creme" else Vector3(0, 3.5, 0)
+				if e[0] == "colle" and k == moi:
+					n.scale = Vector3.ONE * 0.5
+				k["vu_" + e[0]] = n
+			elif k[e[0]] <= 0.0 and n != null:
+				n.queue_free()
+				k["vu_" + e[0]] = null
+	for p in _ev.get("ondes", []):
+		if qui.has(p):
+			_ondes.append(_onde(qui[p]))
+	for e in _ev.get("langues", []):
+		if qui.has(e[0]) and qui.has(e[1]):
+			vivant.langue(qui[e[0]], qui[e[1]])
+	_maj_betes(0.0)
+	vivant.maj(delta, false)
+	_maj_ondes(delta)
+	_maj_couronne(delta)
+	for l in [_cadeaux, _pieces]:
+		for e in l:
+			if e["att"] <= 0.0 and absf(_ecart(e["d"], dist)) < 160.0:
+				e["n"].basis = e["b"] * Basis(Vector3.UP, bob * 2.5 + e["d"])
+	if mode == "course":
+		var finie: bool = moi["fin"] > 0.0 and lap_times.size() < tours
+		if lap() > lap_times.size() + 1 or finie:
+			lap_times.append((moi["fin"] if finie else time) - lap_start)
+			best_lap = lap_times.min()
+			lap_start = time
+	if moi["fin"] > 0.0:
+		finish_time = moi["fin"]
+	place = moi["place"]
+	dist = moi["d"]
+	speed = moi["v"]
+	_afficher(delta)
+	return _ev
+
+
+## Wifi : un joueur est parti, l'ordinateur prend son volant.
+func rendre_a_l_ordi(id: int) -> void:
+	for k in joueurs.duplicate():
+		if k["id"] == id and k != moi:
+			joueurs.erase(k)
+			k["moi"] = false
+			k["humain"] = false
+	for i in joueurs.size():
+		joueurs[i]["joueur"] = i
+	if phase == "race" and not joueurs.any(func(q): return q["fin"] <= 0.0):
+		phase = "finished"
+
+
 ## Distance à parcourir pour finir.
 func ligne_arrivee() -> float:
 	return sprint if sprint > 0.0 else tours * length
@@ -1803,7 +1896,7 @@ func _sortir(k: Dictionary) -> void:
 	for e in _meteores:
 		if e["c"]["p"] == k["p"]:
 			e["c"] = moi if k["p"] != moi["p"] else karts[0]
-	_ev["sortie"] = [k["nom"], k["moi"], (k["n"] as Node3D).global_position, karts.size()]
+	_ev["sortie"] = [k["nom"], k["ecran"], (k["n"] as Node3D).global_position, karts.size()]
 	if k["humain"] and k["equipe"] < 0:
 		_finir(k, k["place"])
 	elif k["humain"] and not karts.any(func(q): return q["humain"]):
@@ -1873,7 +1966,7 @@ func _bousculer() -> void:
 					_ev.get_or_add("coups", []).append((q["n"] as Node3D).global_position)
 					if w[0]["moi"]:
 						w[0]["ev"]["choc_ep"] = q["nom"]
-					elif q["moi"]:
+					if q["moi"]:
 						q["ev"]["choc_ep"] = ""
 			if absf(dd) < 2.7 and absf(dx) < 1.9 and absf(a["h"] - b["h"]) < 1.4:
 				if a["com"] > 0.0 or b["com"] > 0.0:
@@ -1958,7 +2051,7 @@ func _afficher(delta: float) -> void:
 		for i in 4:
 			var r: Node3D = m["roues"][i]
 			r.basis = Basis(Vector3.UP, -k["braq"] * 0.4 if i < 2 else 0.0) * Basis(Vector3.RIGHT, -k["d"] / 0.33)
-		k["bulle"].visible = (k["bul_t"] > 0.0 or k["com"] > 0.0) and not (k["moi"] and dedans)
+		k["bulle"].visible = (k["bul_t"] > 0.0 or k["com"] > 0.0) and not (k["ecran"] and dedans)
 		var f: CPUParticles3D = k["fum"]
 		var pa := palier(k)
 		var herbe: bool = absf(k["x"]) > demi_route and k["v"] > 8.0

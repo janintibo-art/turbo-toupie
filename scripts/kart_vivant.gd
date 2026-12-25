@@ -233,7 +233,7 @@ func maj(delta: float, touche: bool) -> void:
 			n.transform = Transform3D(t.basis * Basis.from_scale(Vector3(1, 0.25 + 0.75 * h, 1)), t.origin + t.basis.x * e["x"] + t.basis.y * (h - 1.0) * 1.5)
 			for q in k.karts:
 				var pres: bool = absf(k._ecart(q["d"], e["d"])) < e["l"] * 0.45 and absf(q["x"] - e["x"]) < 5.0 and q["h"] < 2.4
-				if pres and q["com"] <= 0.0 and q["vol"] == null and not q.get("loin", false):
+				if touche and pres and q["com"] <= 0.0 and q["vol"] == null:
 					q["pous"] = minf(q["pous"], -11.0)
 					q["pous_de"] = null
 					q["v"] = maxf(q["v"] - 30.0 * delta, 10.0)

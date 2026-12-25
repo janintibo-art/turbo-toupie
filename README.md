@@ -43,6 +43,8 @@ Tiens un dérapage puis relâche : les étincelles donnent un mini-turbo. Pour u
 - **Contre la montre** : seul en piste, contre le fantôme de ton meilleur temps.
 - **À plusieurs** : deux joueurs sur le même écran, coupé en deux. Avec deux manettes, une chacun ; avec une seule, le joueur 1 prend le clavier ; sans manette, le joueur 1 joue avec Z Q S D (Espace, E, F, R) et le joueur 2 avec les flèches et 0, 1, 2, 3 du pavé numérique.
 
+- **En wifi** : jusqu'à quatre appareils sur le même réseau (PC, PC avec casque, Quest 3). L'un choisit « À PLUSIEURS », « WIFI : CRÉER UNE PARTIE » ; les autres « WIFI : REJOINDRE UNE PARTIE », et la partie apparaît toute seule. Si Windows demande une autorisation, accepte pour les réseaux privés. Tous doivent avoir la même version du jeu.
+
 Les pièces ramassées et les bonnes places se dépensent au **garage** : couleurs, chapeaux, roues et klaxons.
 Des tonneaux-canons sont cachés dans l'herbe de certains circuits : ce sont des raccourcis.
 Dans le casque, le jeu demande au premier lancement quelles sensations tu veux. « Tout doux » garde l'horizon toujours droit, même dans les loopings.
@@ -61,6 +63,6 @@ Godot 4.8. Les sons et les musiques ne sont pas dans le dépôt : `python tools/
 À chaque envoi sur `main`, GitHub fabrique les trois versions, joue un Grand Prix entier et plusieurs autres courses pour vérifier que tout marche, et met à jour la page « dernier ».
 
 - `scripts/karts.gd` : la course (pilotage, rivaux, objets) ; `kart_pistes.gd` : les circuits et les coupes ; `kart_monde.gd` : les décors ; `kart_vivant.gd` : les pièges, la vague et le pont
-- `scripts/garage.gd` : ce que les pièces débloquent
+- `scripts/garage.gd` : ce que les pièces débloquent ; `reseau.gd`, `kart_reflet.gd` : le jeu en wifi
 - `scripts/jeu.gd`, `menus.gd`, `hud.gd`, `vitrine.gd` : l'enchaînement du jeu, les menus et l'affichage
 - `tools/marque.py`, `tools/marque.gd` : le logo et les icônes ; `tools/essai.gd` : l'essai automatique

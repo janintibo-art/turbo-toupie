@@ -25,7 +25,7 @@ func construire(p_k: Karts, audio: GameAudio) -> void:
 	add_child(_foule)
 	_foule.play()
 	for q in k.karts:
-		if q["moi"]:
+		if q["ecran"]:
 			continue
 		var p := AudioStreamPlayer3D.new()
 		p.stream = m

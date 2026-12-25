@@ -62,7 +62,12 @@ jobs:
           c=$!
           timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai4 --courses=libre:20,bagarre:21:1,bagarre:18:2 --joueurs=2 &
           d=$!
-          wait $a && wait $b && wait $c && wait $d
+          # Deux copies du jeu qui se trouvent et courent ensemble par le réseau.
+          timeout 200 ~/godot-bin/godot --headless --max-fps 60 --script tools/essai_wifi.gd -- --capture=/tmp/essai5 --role=hote --nb=2 --courses=bagarre:21:0 &
+          e=$!
+          timeout 200 ~/godot-bin/godot --headless --max-fps 60 --script tools/essai_wifi.gd -- --capture=/tmp/essai6 --role=invite &
+          g=$!
+          wait $a && wait $b && wait $c && wait $d && wait $e && wait $g
 
       - name: Exporter la version PC (.exe)
         run: |

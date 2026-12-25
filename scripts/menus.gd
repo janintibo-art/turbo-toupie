@@ -9,7 +9,7 @@ const DIFFS := ["FACILE", "NORMAL", "DIFFICILE"]
 const VR_MODES := ["CONFORT", "EXTRÊME"]
 const GFX := ["BAS", "NORMAL", "HAUT", "EXTRA"]
 ## Où chaque menu s'affiche (les autres : panneau au centre).
-const DISPOSITION := {"accueil": "accueil", "coupes": "cote", "circuits": "cote", "reglages": "cote", "plusieurs": "cote", "garage": "cote", "confort": "cote", "pilote": "cote", "options": "cote", "aide": "cote", "podium": "cote"}
+const DISPOSITION := {"accueil": "accueil", "coupes": "cote", "circuits": "cote", "reglages": "cote", "plusieurs": "cote", "garage": "cote", "salon": "cote", "recherche": "cote", "confort": "cote", "pilote": "cote", "options": "cote", "aide": "cote", "podium": "cote"}
 
 var jeu: Node
 var hud: Hud
@@ -49,6 +49,8 @@ var ferocite := 1
 var nb_joueurs := 1
 var pilote2 := 1
 var tour_choix := 0
+## Wifi : "" (non), "creer" ou "rejoindre", choisi avant le pilote.
+var wifi := ""
 var garage := Garage.new()
 ## Pièces gagnées à la dernière course.
 var gain := 0
@@ -186,7 +188,7 @@ func _regles(piste: int, manche: int) -> Dictionary:
 
 ## Les records de temps ne comptent que pour les courses aux règles d'origine ; la bagarre et l'élimination gardent la meilleure place.
 func ranger_course(k: Karts) -> bool:
-	if nb_joueurs > 1:
+	if nb_joueurs > 1 or jeu.reseau.actif:
 		return false
 	var id: String = k.def["id"]
 	if k.mode == "chrono":
@@ -242,6 +244,8 @@ func open(id: String, choix: int = 0) -> void:
 	if id == "accueil":
 		nb_joueurs = 1
 		tour_choix = 0
+		wifi = ""
+		jeu.reseau.quitter()
 		if jeu.xr_active and not confort_choisi and jeu.capture_dir == "":
 			id = "confort"
 			choix = 1
@@ -271,6 +275,7 @@ func close() -> void:
 
 func refresh() -> void:
 	if current != "":
+		sel = clampi(sel, 0, maxi(_lignes().size() - 1, 0))
 		hud.remplir_menu(_lignes(), sel, _entete(), _desc(), _table())
 
 
@@ -285,6 +290,8 @@ func _titre() -> String:
 		"reglages": return Karts.PISTES[circuit]["name"]
 		"pilote": return "CHOISIS TON PILOTE" if nb_joueurs == 1 else "JOUEUR %d : TON PILOTE" % (tour_choix + 1)
 		"plusieurs": return "À PLUSIEURS"
+		"salon": return "PARTIE WIFI"
+		"recherche": return "PARTIES WIFI"
 		"garage": return "GARAGE"
 		"confort": return "BIENVENUE !"
 		"options": return "OPTIONS"
@@ -303,8 +310,10 @@ func _entete() -> String:
 		"coupes": return "Les courses s'enchaînent, les points s'additionnent"
 		"circuits": return {"bagarre": "Chacun a ses cœurs : le dernier debout gagne", "chrono": "Seul en piste, contre ton meilleur temps"}.get(mode_jeu, "Choisis un circuit, puis tes règles")
 		"reglages": return "BAGARRE" if mode_jeu == "bagarre" else "RÈGLES DE LA COURSE"
-		"pilote": return {"gp": "GRAND PRIX", "libre": "COURSE LIBRE", "bagarre": "BAGARRE", "chrono": "CONTRE LA MONTRE"}[mode_jeu]
-		"plusieurs": return "Deux joueurs sur cet écran, chacun sa moitié"
+		"pilote": return {"gp": "GRAND PRIX", "libre": "COURSE LIBRE", "bagarre": "BAGARRE", "chrono": "CONTRE LA MONTRE"}[mode_jeu] if wifi == "" else "PARTIE WIFI"
+		"plusieurs": return "Sur le même écran, ou chacun sur son appareil" if jeu.camera != null else "Chacun sur son appareil"
+		"salon": return "%d JOUEUR%s" % [jeu.reseau.joueurs.size(), "S" if jeu.reseau.joueurs.size() > 1 else ""] if jeu.reseau.hote or not jeu.reseau.joueurs.is_empty() else jeu.reseau.note
+		"recherche": return "Je cherche..." if jeu.reseau.trouvees.is_empty() else "Choisis une partie"
 		"garage": return "TU AS  %d  PIÈCES" % garage.pieces
 		"confort": return "Quelles sensations veux-tu dans le casque ?"
 		"arrivee":
@@ -344,7 +353,20 @@ func _lignes() -> Array:
 			var r := []
 			if jeu.camera != null:
 				r = [_l("À DEUX : GRAND PRIX"), _l("À DEUX : COURSE LIBRE"), _l("À DEUX : BAGARRE")]
+			return r + [_l("WIFI : CRÉER UNE PARTIE"), _l("WIFI : REJOINDRE UNE PARTIE"), _l("RETOUR")]
+		"recherche":
+			var r := []
+			for a in jeu.reseau.trouvees:
+				var e: Dictionary = jeu.reseau.trouvees[a]
+				r.append(_l("PARTIE DE " + Karts.PILOTES[e["p"]]["nom"], a, "%d / %d" % [e["nb"], Reseau.MAX]))
 			return r + [_l("RETOUR")]
+		"salon":
+			var r := []
+			if jeu.reseau.hote:
+				r = [_l("CHOISIR UNE COURSE"), _l("CHOISIR UNE BAGARRE")]
+			for j in jeu.reseau.joueurs:
+				r.append(_l(Karts.PILOTES[j["p"]]["nom"], "TOI" if j["id"] == jeu.multiplayer.get_unique_id() else ("L'HÔTE" if j["id"] == 1 else "EN LIGNE")))
+			return r + [_l("QUITTER LA PARTIE")]
 		"garage":
 			var r := []
 			for q in Garage.RAYONS:
@@ -396,11 +418,15 @@ func _lignes() -> Array:
 		"aide":
 			return [_l("RETOUR")]
 		"pause":
+			if jeu.reseau.actif:
+				return [_l("REPRENDRE"), _l("OPTIONS"), _l("RETOUR AU SALON" if jeu.reseau.hote else "QUITTER LA PARTIE")]
 			return [_l("REPRENDRE"), _l("RECOMMENCER"), _l("OPTIONS"), _l("QUITTER LE GRAND PRIX" if jeu.kart_manche >= 0 else "QUITTER LA COURSE")]
 		"arrivee":
 			if jeu.kart_manche >= 0:
 				return [_l("COURSE SUIVANTE" if jeu.kart_manche < _coupe()["pistes"].size() - 1 else "MONTER AU PODIUM"), _l("ABANDONNER LE GRAND PRIX")]
-			return [_l("REJOUER"), _l("CIRCUIT SUIVANT"), _l("CHANGER LES RÈGLES" if mode_jeu != "chrono" else "CHOIX DU CIRCUIT"), _l("MENU PRINCIPAL")]
+			if jeu.reseau.actif and not jeu.reseau.hote:
+				return [_l("QUITTER LA PARTIE")]
+			return [_l("REJOUER"), _l("CIRCUIT SUIVANT"), _l("CHANGER LES RÈGLES" if mode_jeu != "chrono" else "CHOIX DU CIRCUIT"), _l("RETOUR AU SALON" if jeu.reseau.hote else "MENU PRINCIPAL")]
 		"podium":
 			return [_l("REJOUER CETTE COUPE"), _l("AUTRE COUPE"), _l("MENU PRINCIPAL")]
 	return []
@@ -418,7 +444,7 @@ func _table() -> Array:
 	var r := []
 	for i in ordre.size():
 		var k: int = ordre[i]
-		var moi := k == kart_pilote
+		var moi: bool = k == (jeu.reseau.mon_pilote() if jeu.reseau.actif else kart_pilote)
 		r.append(["%d.  %s%s%s" % [i + 1, Karts.PILOTES[k]["nom"], ("  (TOI)" if nb_joueurs == 1 else "  (JOUEUR 1)") if moi else ("  (JOUEUR 2)" if nb_joueurs == 2 and k == pilote2 else ""), "   %d pts" % pts[k] if gp else ""], Hud.JAUNE if moi else Hud.CREME, moi])
 	return r
 
@@ -449,9 +475,19 @@ func _desc() -> String:
 		"plusieurs":
 			if sel >= _lignes().size() - 1:
 				return ""
+			if _lignes()[sel]["nom"].begins_with("WIFI"):
+				return "Jusqu'à quatre appareils sur le même wifi : PC, PC avec casque, Quest 3. L'un crée la partie, les autres la rejoignent.\nSi Windows demande une autorisation, accepte pour les réseaux privés."
 			var pads := Input.get_connected_joypads().size()
 			return ["Aucune manette branchée.\nJOUEUR 1 : Z Q S D, dérape Espace, objet E, épaule F, spécial R\nJOUEUR 2 : flèches, puis 0, 1, 2 et 3 du pavé numérique", "Une manette branchée : le joueur 1 prend le clavier, le joueur 2 la manette.", "Deux manettes branchées : une chacun."][mini(pads, 2)]
+		"recherche":
+			return "Sur l'autre appareil : À PLUSIEURS, puis WIFI : CRÉER UNE PARTIE.\nLes deux doivent être sur le même wifi."
+		"salon":
+			if jeu.reseau.hote:
+				return "Les autres joueurs font : À PLUSIEURS, WIFI : REJOINDRE UNE PARTIE.\nQuand tout le monde est là, choisis une course." if jeu.reseau.joueurs.size() < 2 else "Tout le monde est là ? Choisis une course !"
+			return jeu.reseau.note
 		"arrivee":
+			if jeu.reseau.actif and not jeu.reseau.hote:
+				return "+ %d pièces pour le garage\nL'autre joueur choisit la suite." % gain
 			return "+ %d pièces pour le garage   (%d en tout)" % [gain, garage.pieces]
 		"garage":
 			return "Gauche / droite pour essayer, valide pour acheter ou mettre.\nChaque course rapporte des pièces : celles que tu ramasses, plus un bonus selon ta place."
@@ -547,8 +583,24 @@ func activate(dir: int) -> void:
 				mode_jeu = ["gp", "libre", "bagarre"][sel]
 				kart_coupe = KartPistes.COUPES.size() if mode_jeu == "bagarre" else mini(kart_coupe, KartPistes.COUPES.size() - 1)
 				open("pilote")
+			elif nom.begins_with("WIFI"):
+				wifi = "creer" if nom.contains("CRÉER") else "rejoindre"
+				open("pilote")
 			else:
 				back()
+		"recherche":
+			var l: Array = jeu.reseau.trouvees.keys()
+			if sel >= l.size():
+				back()
+			elif jeu.reseau.rejoindre(l[sel]):
+				open("salon")
+		"salon":
+			if sel == _lignes().size() - 1:
+				back()
+			elif jeu.reseau.hote and sel < 2:
+				mode_jeu = ["libre", "bagarre"][sel]
+				kart_coupe = KartPistes.COUPES.size() if sel == 1 else mini(kart_coupe, KartPistes.COUPES.size() - 1)
+				open("circuits", 1)
 		"garage":
 			back()
 		"confort":
@@ -588,7 +640,15 @@ func activate(dir: int) -> void:
 				kart_pilote = sel
 				enregistrer()
 			audio.play_ui("k_joie_%d" % sel, -2.0)
-			if nb_joueurs == 2 and tour_choix == 0:
+			if wifi == "creer":
+				if jeu.reseau.heberger():
+					open("salon")
+				else:
+					hud.message("", "Impossible de créer la partie : une autre est déjà ouverte sur cet appareil.", 4.0)
+			elif wifi == "rejoindre":
+				jeu.reseau.chercher()
+				open("recherche")
+			elif nb_joueurs == 2 and tour_choix == 0:
 				tour_choix = 1
 				open("pilote")
 			elif mode_jeu == "gp":
@@ -598,6 +658,12 @@ func activate(dir: int) -> void:
 		"aide":
 			back()
 		"pause":
+			if jeu.reseau.actif:
+				match sel:
+					0: jeu.resume()
+					1: open("options")
+					2: _quitter_course()
+				return
 			match sel:
 				0: jeu.resume()
 				1: jeu.lancer(jeu.kart_index, jeu.kart_manche)
@@ -612,6 +678,11 @@ func activate(dir: int) -> void:
 					jeu.lancer(p[jeu.kart_manche + 1], jeu.kart_manche + 1)
 				else:
 					jeu.podium()
+				return
+			if jeu.reseau.actif and (not jeu.reseau.hote or sel >= 2):
+				_quitter_course()
+				if sel == 2:
+					open("circuits", 1)
 				return
 			match sel:
 				0: jeu.lancer(jeu.kart_index)
@@ -629,6 +700,16 @@ func activate(dir: int) -> void:
 				0: jeu.start_grand_prix()
 				1: jeu.retour_menu("coupes")
 				2: jeu.retour_menu("accueil")
+
+
+## Wifi : l'hôte ramène tout le monde au salon ; les autres quittent la partie.
+func _quitter_course() -> void:
+	if jeu.reseau.hote:
+		jeu.reseau.rappeler()
+		jeu.retour_menu("salon")
+	else:
+		jeu.reseau.quitter()
+		jeu.retour_menu("accueil")
 
 
 ## Garage : gauche / droite essaie, valider achète ou met.
@@ -709,18 +790,25 @@ func changer_vue() -> void:
 func back() -> void:
 	match current:
 		"options":
-			open(_retour_options, 2 if _retour_options == "pause" else 6)
+			open(_retour_options, (1 if jeu.reseau.actif else 2) if _retour_options == "pause" else 6)
 		"pilote":
 			if tour_choix == 1:
 				tour_choix = 0
 				open("pilote")
 				return
 			jeu.montrer_pilote(_pilote_avant, garage.porte)
+			if wifi != "":
+				wifi = ""
+				open("plusieurs")
+				return
 			if nb_joueurs == 2:
 				open("plusieurs", ["gp", "libre", "bagarre"].find(mode_jeu))
 				return
 			open("accueil", ["gp", "libre", "bagarre", "chrono"].find(mode_jeu))
-		"coupes", "circuits": open("pilote")
+		"coupes", "circuits": open("salon" if wifi != "" else "pilote")
+		"recherche", "salon":
+			jeu.reseau.quitter()
+			open("pilote")
 		"reglages": open("circuits", _pistes().find(circuit) + 1)
 		"aide": open("accueil", 7)
 		"plusieurs": open("accueil", 4)
@@ -730,6 +818,9 @@ func back() -> void:
 		"confort": activate(0)
 		"pause": jeu.resume()
 		"arrivee", "podium":
+			if jeu.reseau.actif:
+				_quitter_course()
+				return
 			jeu.retour_menu("coupes" if jeu.kart_manche >= 0 else "circuits")
 
 

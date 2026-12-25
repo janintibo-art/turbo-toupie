@@ -155,6 +155,9 @@ func _conduite(j: Node) -> void:
 	q["x"] = r.moi["x"] + 3.4
 	q["v"] = r.moi["v"]
 	q["pieces"] = 5
+	# Rien ne doit protéger le rival : ni saut, ni coup spécial, ni objet.
+	q.merge({"h": 0.0, "vh": 0.0, "pouv": 0.0, "jauge": 0.0, "com": 0.0, "chute": 0.0, "vol": null, "vrille": 0.0, "obj": ""}, true)
+	r.moi.merge({"h": 0.0, "vh": 0.0, "vrille": 0.0, "ep_t": 0.0, "pouv": 0.0}, true)
 	j._demandes["epaule"] = true
 	var x: float = q["x"]
 	await _duree(0.5)

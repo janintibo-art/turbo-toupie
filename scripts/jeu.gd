@@ -27,6 +27,7 @@ var _partage: CanvasLayer
 var _fini := false
 var _vib_t := 0.0
 var _roulette := -1
+var reseau: Reseau
 var _estrade := Transform3D()
 var _feu := 0.0
 ## Boutons pressés depuis la dernière image, quand on joue seul : objet, epaule, special, klaxon.
@@ -81,6 +82,10 @@ func _ready() -> void:
 	add_child(menus)
 	hud.menu_clicked.connect(menus.click)
 	hud.menu_hovered.connect(menus.choisir)
+	reseau = Reseau.new()
+	reseau.jeu = self
+	add_child(reseau)
+	reseau.change.connect(menus.refresh)
 	_installer_vue()
 	_arguments()
 	apply_graphics()
@@ -555,6 +560,8 @@ func _ordre_partage(v: Dictionary) -> Dictionary:
 func lancer(index: int, manche: int = -1) -> void:
 	if _chargement:
 		return
+	if reseau.hote:
+		reseau.annoncer(index)
 	_chargement = true
 	menus.close()
 	hud.voile(true)
@@ -563,6 +570,8 @@ func lancer(index: int, manche: int = -1) -> void:
 	_demarrer(index, manche)
 	hud.voile(false)
 	_chargement = false
+	if reseau.actif:
+		reseau.pret()
 
 
 func _demarrer(index: int, manche: int) -> void:
@@ -584,15 +593,16 @@ func _demarrer(index: int, manche: int) -> void:
 	race.game = self
 	race.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(race)
-	var regles := menus.regles(index, manche)
+	var regles: Dictionary = reseau.regles if reseau.actif else menus.regles(index, manche)
 	if regles["mode"] == "chrono":
 		race.fantome = menus.charger_fantome(def["id"])
 	race.preparer(index, menus.difficulty, menus.kart_pilote, manche, regles)
-	race.auto = capture_dir != ""
+	race.auto = capture_dir != "" and not reseau.actif
+	race.reflet = reseau.actif and not reseau.hote
 	race.sons = KartSons.new()
 	race.add_child(race.sons)
 	race.sons.construire(race, audio)
-	_faire_vues(race.joueurs.size())
+	_faire_vues(race.joueurs.filter(func(q): return q["ecran"]).size())
 	for v in vues:
 		v["hud"].montrer_course(race._pos.slice(0, int(race.sprint / race._step)) if race.sprint > 0.0 else race._pos, race.sprint <= 0.0)
 	_demandes.clear()
@@ -670,7 +680,8 @@ func _menu_dans(t: float, id: String) -> void:
 func pause() -> void:
 	if race == null or menus.current != "" or _chargement or not race.phase in ["countdown", "race"]:
 		return
-	get_tree().paused = true
+	# À plusieurs appareils, la course continue pendant qu'on regarde le menu.
+	get_tree().paused = not reseau.actif
 	menus.open("pause")
 
 
@@ -742,7 +753,22 @@ func _maj_course(delta: float) -> void:
 		else:
 			ordres.append(_ordre_seul() if libre else Karts.RIEN)
 	_demandes.clear()
-	var ev := k.avancer(delta, ordres)
+	var ev := {}
+	if k.reflet:
+		if k.phase != "finished":
+			reseau.envoyer(ordres[0])
+		ev = reseau.suivre(k, ordres[0], delta)
+	else:
+		if reseau.actif:
+			for m in k.joueurs.slice(1):
+				ordres.append(reseau.ordre_de(m["id"]))
+			if k.phase == "countdown" and not reseau.tous_prets(delta):
+				# On attend que chacun ait construit le circuit.
+				hud.message("", "On attend les autres joueurs...", 0.5)
+				delta = 0.0
+		ev = k.avancer(delta, ordres)
+		if reseau.actif:
+			reseau.diffuser(k, ev, delta)
 	_evenements(k, ev)
 	for v in vues:
 		_evenements_joueur(k, v, ev)
@@ -1069,9 +1095,6 @@ func _evenements(k: Karts, ev: Dictionary) -> void:
 			audio.play_at("k_boum", ev["pont"][1], 6.0, 0.7)
 			_dire("", "LE PONT S'ÉCROULE !", 1.4)
 			_secouer(0.5)
-	for c in ev.get("cris", []):
-		var son := "k_%s_%d" % [c[0], c[1]]
-		audio.play_at(son, c[2], 0.0 if c[1] != pil else -3.0, 1.0, 1.2)
 
 
 func _dire(titre: String, sous := "", duree := 2.5) -> void:
@@ -1222,7 +1245,7 @@ func _fin_de_course(k: Karts) -> void:
 	audio.play_ui("k_acclame", -4.0)
 	menus.nouveau_record = menus.ranger_course(k)
 	menus.gain = 0
-	for m in k.joueurs:
+	for m in k.joueurs.filter(func(q): return q["ecran"]):
 		menus.gain += m["butin"] + m["touches"] + (Garage.GAINS[clampi(m["place"] - 1, 0, 7)] if k.mode != "chrono" else 3)
 	menus.garage.gagner(menus.gain)
 	_menu_dans(3.5, "arrivee")
