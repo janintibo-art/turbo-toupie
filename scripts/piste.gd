@@ -44,6 +44,8 @@ func frame(d: float) -> Transform3D:
 
 
 func _crossed(prev: float, cur: float, at: float) -> bool:
+	if cur <= prev:
+		return false  # Marche arrière.
 	if cur - prev >= length:
 		return true
 	var a := fposmod(prev, length)

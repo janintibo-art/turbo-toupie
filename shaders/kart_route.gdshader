@@ -10,6 +10,9 @@ uniform float lueur = 0.0;
 // 0 bitume, 1 biscuit, 2 dalles de forge, 3 pavés de nuit, 4 glace, 5 terre battue, 6 dalles moussues, 7 fête, 8 fond marin,
 // 9 planches, 10 parquet verni, 11 plaques lunaires, 12 arc-en-ciel.
 uniform float motif = 0.0;
+// Demi-largeur de la route ; fenetres = 1 dans le tuyau : des ouvertures au plafond.
+uniform float large = 9.0;
+uniform float fenetres = 0.0;
 float h(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float n(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -17,7 +20,9 @@ float n(vec2 p) {
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
 }
 void fragment() {
-	float x = abs(UV.x);
+	float x0 = abs(UV.x);
+	float x = x0 > large - 2.0 ? x0 - (large - 9.0) : min(x0, 7.0);
+	if (fenetres > 0.5 && x0 > 13.0 && abs(fract(UV.y / 16.0) - 0.5) < 0.36 && fract(x0 / 5.2) > 0.12) { discard; }
 	float dist_v = length(VERTEX);
 	float pres = exp(-dist_v * 0.035);
 	float moyen = n(UV * 0.35) * 0.6 + n(UV * 1.3) * 0.4;
@@ -129,12 +134,12 @@ void fragment() {
 			c *= 1.0 - 0.22 * smoothstep(0.42, 0.49, max(w.x, w.y)) * pres + (h(floor(q)) - 0.5) * 0.2 * pres;
 		}
 		// Gomme laissée sur la trajectoire.
-		float g = smoothstep(1.6, 0.2, abs(x - 2.6 - 1.6 * sin(UV.y * 0.021))) * (0.4 + 0.6 * n(UV * vec2(3.0, 0.12)));
+		float g = smoothstep(1.6, 0.2, abs(x0 - 2.6 - 1.6 * sin(UV.y * 0.021))) * (0.4 + 0.6 * n(UV * vec2(3.0, 0.12)));
 		c *= 1.0 - 0.2 * g;
 		rug = 0.78 - 0.2 * g;
 		if (motif > 3.5 && motif < 4.5) { rug = 0.22 + 0.4 * moyen; }
 		if (motif > 9.5 && motif < 10.5) { rug = 0.4; }
-		float ligne = smoothstep(0.17 + aa * 0.3, 0.13, x) * step(fract(UV.y / 8.0), 0.45);
+		float ligne = smoothstep(0.17 + aa * 0.3, 0.13, x0) * step(fract(UV.y / 8.0), 0.45);
 		float bord = smoothstep(7.52, 7.58, x) * smoothstep(7.86, 7.8, x);
 		float use = 0.62 + 0.38 * smoothstep(0.25, 0.5, n(UV * 6.0));
 		c = mix(c, vib_b * 0.95, max(ligne, bord) * use);

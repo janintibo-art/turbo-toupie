@@ -1,16 +1,21 @@
 class_name KartPistes
 extends RefCounted
-## Les 14 circuits de la Coupe des karts, rangés en trois coupes. Tout ce qui change d'un circuit à l'autre est ici :
+## Les 18 circuits, rangés en quatre coupes, et les 2 arènes. Tout ce qui change d'un circuit à l'autre est ici :
 ## pts = [x, z, hauteur] ; motif (kart_route) et style (kart_sol) = dessin de la route et du sol ;
 ## decor = [modèle, nombre, modèle lumineux] ; genres = petites choses au sol (« * » = ça brille) ;
 ## monument = [modèle, distance à la route, échelle, partie lumineuse] ; tournant = [modèle, position, tours] ;
+## Circuits spéciaux : aerien = route suspendue ; tube = rayon du tuyau ou de la gouttière (complet = tout le tour) ;
+## demi / mur = largeurs ; devers = penche les virages ; versant et arrivee (numéro du point) = descente ; ["boucle", rayon, décalage] = looping.
 ## volants = [modèle, nombre, bas, haut, rayon, allure] ; air = [couleur, sens, vitesse] ; betes = [modèle, nombre, allure].
 
 const COUPES := [
 	{"id": "kart_gp", "nom": "COUPE DES JOUETS", "pistes": [0, 1, 2, 3], "mot": "Plage, bonbons, volcan et lanternes : les quatre premiers circuits."},
 	{"id": "kart_gp2", "nom": "COUPE DES EXPLORATEURS", "pistes": [4, 5, 6, 7, 8], "mot": "De la ferme au fond de la mer, en passant par la glace, la jungle et le canyon."},
 	{"id": "kart_gp3", "nom": "COUPE DES RÊVES", "pistes": [9, 11, 10, 12, 13], "mot": "Fête foraine, chambre du géant, manoir hanté, lune et palais des nuages."},
+	{"id": "kart_gp4", "nom": "COUPE DE LA FOLIE", "pistes": [14, 16, 15, 17], "mot": "Une descente, du bobsleigh, un tuyau et un grand huit : rien n'y ressemble à une course normale."},
 ]
+## Circuits réservés à la bagarre.
+const ARENES := {"id": "kart_arenes", "nom": "COUPE DES ARÈNES", "pistes": [18, 19], "mot": "De petits anneaux où tout le monde se croise sans arrêt."}
 const PISTES := [
 	{"id": "kart_plage", "name": "PLAGE DES TOBOGGANS", "stars": 1, "track": "kart", "eau": -1.6, "eau_c": [Color("1FB6D9"), Color("C8F7FF"), 0.0],
 		"desc": "Palmiers, parasols et châteaux de sable : de larges virages pour apprendre à déraper.",
@@ -134,6 +139,65 @@ const PISTES := [
 		"volants": [["cerf_volant:FF5A8F", 9, 14, 40, 6, "derive"], ["cerf_volant:7B5BD6", 9, 14, 40, 6, "derive"], ["mouette", 12, 18, 34, 26, "vol"], ["montgolfiere", 5, 45, 75, 9, "derive"]], "air": [Color(1.0, 0.95, 0.7, 0.95), 1, 1.2],
 		"lueur": 0.35, "gravite": 21.0, "relief": 18.0, "betes": ["petit_nuage", 6, "flotte"],
 		"pts": [[0, 0, 0], [0, -120, 1], [52, -181, 3], [47, -258, 6], [116, -314, 8], [198, -284, 5], [206, -198, 2], [142, -138, 0], [138, -64, 0], [202, -17, 2], [280, -60, 5], [297, -155, 6], [366, -211, 6], [434, -159, 3], [421, -64, 1], [366, 4, 0], [374, 90, 4], [297, 146, 10], [206, 116, 13], [129, 159, 10], [43, 155, 4], [0, 82, 1]]},
+	{"id": "kart_descente", "name": "LA GRANDE DÉGRINGOLADE", "stars": 3, "track": "kart_volcan", "eau": -8.0, "eau_c": [Color("FF5A1F"), Color("FFD23F"), 1.3],
+		"desc": "Pas de tours ici : on part du sommet et le premier en bas a gagné. Huit lacets à flanc de volcan, de plus en plus vite.",
+		"sol": [Color("7A4B52"), Color("693F49")], "route": Color("4A4652"), "vib": [Color("FFB03A"), Color("3A2A34")],
+		"ciel": {"haut": Color("4A1B3D"), "bas": Color("FF8A4A"), "nuage": Color("7A3A4E"), "astre": Color("FFD98A"), "etoiles": 0.1},
+		"soleil": Color("FFC08A"), "force": 1.25, "amb": Color("E89A9A"), "decor": [["rocher", 80], ["cheminee", 16], ["engrenage", 26]],
+		"motif": 2, "style": 2, "roche": Color("4A2C38"), "genres": ["touffe:B5654A", "caillou:5A3B42", "cristal*"], "arche": "arche_volcan", "monument": ["volcan", 78, 2.6, "volcan_lave"], 
+		"volants": [["dirigeable", 3, 60, 80, 9, "derive"]], "air": [Color(1.0, 0.6, 0.15, 0.95), 1, 4.5],
+		"versant": true, "pente": 3.0, "relief": 12.0, "arrivee": 43,
+		"pts": [[-120, 0, 104], [0, 0, 99.1], [120, 0, 94.6], [152, 12, 93.6], [168, 42, 92.6], [152, 72, 91.7], [120, 84, 91], [0, 84, 88.3], [-120, 84, 81.6], [-152, 96, 80.6], [-168, 126, 79.6], [-152, 156, 78.7], [-120, 168, 78], [0, 168, 73.1], [120, 168, 68.6], [152, 180, 67.6], [168, 210, 66.6], [152, 240, 65.7], [120, 252, 65], [0, 252, 62.3], [-120, 252, 55.6], [-152, 264, 54.6], [-168, 294, 53.6], [-152, 324, 52.6], [-120, 336, 52], [0, 336, 47.1], [120, 336, 42.6], [152, 348, 41.6], [168, 378, 40.6], [152, 408, 39.6], [120, 420, 39], [0, 420, 36.3], [-120, 420, 29.6], [-152, 432, 28.6], [-168, 462, 27.6], [-152, 492, 26.6], [-120, 504, 26], [0, 504, 21.1], [120, 504, 16.6], [152, 516, 15.6], [168, 546, 14.6], [152, 576, 13.6], [120, 588, 13], [0, 588, 10.3], [-120, 588, 3.6], [-270, 570, 4], [-390, 450, 20], [-420, 250, 60], [-380, 60, 95], [-290, -40, 105], [-190, -12, 104.5]]},
+	{"id": "kart_tuyau", "name": "LE TUYAU SANS FIN", "stars": 3, "track": "kart_lune", "eau": -30.0, "eau_c": [Color("151735"), Color("2A2D5A"), 0.1],
+		"desc": "Un tuyau géant dont on fait tout le tour : roule sur les murs et même au plafond ! Il faut de la vitesse pour tenir en haut.",
+		"sol": [Color("C3C6DB"), Color("A9ADC8")], "route": Color("7C6BD6"), "vib": [Color("FFC93C"), Color("F4F6FC")],
+		"ciel": {"haut": Color("05061C"), "bas": Color("1C1F4A"), "nuage": Color("151838"), "astre": Color("BFE3FF"), "etoiles": 1.0},
+		"soleil": Color("FFF6E8"), "force": 1.3, "amb": Color("8A90C8"), "decor": [["cratere", 60], ["antenne", 26], ["dome", 14], ["glacon_lune", 40, "glacon_lune"]],
+		"motif": 11, "style": 12, "roche": Color("8E93B0"), "genres": ["caillou:8E93B0", "caillou:D5D8EA", "pique:5BE3FF*"], "arche": "anneau_lune", "monument": ["fusee_geante", 50, 1.7],
+		"volants": [["soucoupe", 9, 26, 55, 20, "derive"]], "air": [Color(0.7, 0.9, 1.0, 0.8), 1, 0.6],
+		
+		"aerien": true, "tube": 9.0, "complet": true, "demi": 60.0, "mur": 60.0, "relief": 14.0, "sol_h": -8.0, "gravite": 22.0, "lueur": 0.8,
+		"pts": [[0, 0, 12], [0, -130, 12], [60, -220, 20], [165, -230, 30], [235, -150, 26], [225, -40, 14], [290, 45, 10], [390, 60, 18], [440, 150, 30], [390, 245, 34], [280, 260, 24], [180, 205, 14], [95, 240, 12], [10, 190, 18], [-10, 95, 16]]},
+	{"id": "kart_bob", "name": "PISTE DE BOBSLEIGH", "stars": 4, "track": "kart_neige", "eau": -1.0, "eau_c": [Color("2F7FC4"), Color("E4F8FF"), 0.05],
+		"desc": "Une gouttière de glace suspendue : monte haut sur les bords pour avaler les virages sans freiner.",
+		"sol": [Color("EFF8FF"), Color("CFE6F7")], "route": Color("9CC9E6"), "vib": [Color("3E7FE0"), Color("FFFFFF")],
+		"ciel": {"haut": Color("3A78D8"), "bas": Color("DDF3FF"), "nuage": Color("FFFFFF"), "astre": Color("FFF6DA"), "etoiles": 0.0},
+		"soleil": Color("FFF3E2"), "force": 1.05, "amb": Color("B9D4FF"), "decor": [["sapin_neige", 100], ["glacon", 40], ["bonhomme", 26], ["igloo", 12]],
+		"motif": 4, "style": 5, "roche": Color("7FB6E0"), "genres": ["bouffee:FFFFFF", "pique:8FD8FF*", "caillou:B9D3E8"], "arche": "arche_glace", "monument": ["palais_glace", 48, 1.8],
+		"volants": [["montgolfiere", 4, 45, 75, 9, "derive"]], "air": [Color(1, 1, 1, 0.95), -1, 2.6],
+		"glace": true,
+		"aerien": true, "tube": 15.0, "demi": 13.0, "mur": 16.5, "devers": 14.0, "relief": 14.0, "sol_h": -4.0, "lueur": 0.2,
+		"pts": [[0, 0, 10], [0, -140, 12], [70, -215, 16], [160, -190, 20], [190, -100, 22], [270, -50, 20], [360, -90, 18], [440, -30, 16], [430, 70, 14], [340, 115, 14], [260, 75, 12], [180, 130, 10], [190, 225, 10], [110, 285, 8], [20, 245, 6], [-20, 150, 6], [0, 70, 8]]},
+	{"id": "kart_huit", "name": "LE GRAND HUIT", "stars": 5, "track": "kart_foire", "eau": -1.6, "eau_c": [Color("3B4FC0"), Color("FFD9F2"), 0.1],
+		"desc": "Deux loopings, des virages penchés et une chute de quarante mètres, sans rien autour. En casque, ça secoue vraiment !",
+		"sol": [Color("6FA86A"), Color("5A9560")], "route": Color("5D5A8C"), "vib": [Color("FFD23F"), Color("FF5A8F")],
+		"ciel": {"haut": Color("2B2A7A"), "bas": Color("FF9A8F"), "nuage": Color("C77FB8"), "astre": Color("FFF3C9"), "etoiles": 0.55},
+		"soleil": Color("FFC9B0"), "force": 1.05, "amb": Color("B79BE0"), "decor": [["chapiteau", 16], ["popcorn", 45], ["bouquet", 75]],
+		"motif": 7, "style": 9, "roche": Color("7A5A8F"), "genres": ["touffe:7FC46A", "confetti", "fleur:FFD23F"], "arche": "arche_foraine", "monument": ["roue_pied", 50, 1.7],
+		"volants": [["montgolfiere", 5, 45, 75, 9, "derive"], ["lanterne_volante*", 20, 20, 60, 3, "derive"]], "air": [Color(1.0, 0.85, 0.4, 0.95), -1, 1.6],
+		"tournant": ["roue", [0, 15.6, 0], 0.22],
+		"aerien": true, "devers": 26.0, "pente": 0.5, "relief": 12.0, "sol_h": -6.0, "lueur": 0.6,
+		"pts": [[0, 0, 8], [0, -110, 8], ["boucle", 19, 26], [26, -250, 8], [60, -340, 14], [150, -385, 24], [245, -345, 34], [270, -245, 38], [262, -140, 20], [245, -50, 7], ["boucle", 21, 26], [219, 110, 7], [170, 200, 10], [75, 235, 18], [-20, 200, 24], [-55, 115, 18], [-22, 50, 10]]},
+	{"id": "kart_arene", "name": "ARÈNE DU COLISÉE", "stars": 2, "track": "kart_canyon", "eau": -1.2, "eau_c": [Color("2FB6B0"), Color("E0FFF6"), 0.0],
+		"desc": "Une cuvette de sable entourée de gradins : on tourne tous ensemble, et on cogne.",
+		"sol": [Color("E0935A"), Color("CB7443")], "route": Color("9A6A56"), "vib": [Color("F6EAD0"), Color("B5452F")],
+		"ciel": {"haut": Color("2E7FD0"), "bas": Color("FFD9A0"), "nuage": Color("FFF0DC"), "astre": Color("FFF0B0"), "etoiles": 0.0},
+		"soleil": Color("FFD9A6"), "force": 1.35, "amb": Color("E8C0B0"), "decor": [["cactus", 60], ["mesa", 24], ["mesa", 24], ["chariot", 8]],
+		"motif": 5, "style": 7, "roche": Color("B5552F"), "genres": ["touffe:C9A24E", "caillou:B5653F", "fleur:FF6FA8"], "arche": "arche_canyon", "monument": ["chateau_eau", 48, 1.5],
+		"volants": [["montgolfiere", 7, 45, 80, 9, "derive"], ["mouette", 6, 24, 40, 26, "vol"]], "air": [Color(1.0, 0.85, 0.6, 0.6), 1, 3.0],
+		
+		"aerien": true, "arene": true, "tube": 44.0, "demi": 15.0, "mur": 19.0, "relief": 5.0, "sol_h": -4.0,
+		"pts": [[82, 0, 3], [58, -45, 3], [0, -64, 3], [-58, -45, 3], [-82, -0, 3], [-58, 45, 3], [-0, 64, 3], [58, 45, 3]]},
+	{"id": "kart_arene2", "name": "ANNEAU DES ÉTOILES", "stars": 4, "track": "kart_ciel", "eau": -14.0, "eau_c": [Color("F6E9FF"), Color("FFFFFF"), 0.25],
+		"desc": "Un anneau arc-en-ciel perdu dans le ciel : plus étroit, plus rapide, aucun endroit où se cacher.",
+		"sol": [Color("FFF4FA"), Color("E3EAFF")], "route": Color("C9B8F0"), "vib": [Color("FFC93C"), Color("FFFFFF")],
+		"ciel": {"haut": Color("4F8FF5"), "bas": Color("FFDDEB"), "nuage": Color("FFFFFF"), "astre": Color("FFF3B0"), "etoiles": 0.0},
+		"soleil": Color("FFF0E6"), "force": 1.05, "amb": Color("CFCBFF"), "decor": [["nuage_sol", 80], ["colonne", 45], ["moulinet", 50]],
+		"motif": 12, "style": 13, "roche": Color("C9CCF5"), "genres": ["bouffee:FFFFFF", "fleur:FF9FD0", "fleur:8FC4FF"], "arche": "arche_nuages", "monument": ["chateau_ciel", 52, 1.6],
+		"volants": [["cerf_volant:FF5A8F", 9, 14, 40, 6, "derive"], ["cerf_volant:7B5BD6", 9, 14, 40, 6, "derive"], ["mouette", 12, 18, 34, 26, "vol"], ["montgolfiere", 5, 45, 75, 9, "derive"]], "air": [Color(1.0, 0.95, 0.7, 0.95), 1, 1.2],
+		
+		"aerien": true, "arene": true, "tube": 34.0, "demi": 12.0, "mur": 15.5, "gravite": 20.0, "relief": 10.0, "sol_h": -6.0, "lueur": 0.5,
+		"pts": [[90, 0, 26], [60, -70, 28], [-20, -92, 30], [-85, -50, 28], [-85, 40, 26], [-20, 85, 24], [60, 70, 25]]},
 ]
 
 
@@ -141,4 +205,9 @@ static func coupe_de(piste: int) -> int:
 	for i in COUPES.size():
 		if piste in COUPES[i]["pistes"]:
 			return i
-	return 0
+	return COUPES.size() if piste in ARENES["pistes"] else 0
+
+
+## Les coupes, puis les arènes.
+static func groupe(i: int) -> Dictionary:
+	return COUPES[i] if i < COUPES.size() else ARENES

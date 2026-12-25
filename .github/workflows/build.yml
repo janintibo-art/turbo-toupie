@@ -53,7 +53,14 @@ jobs:
         run: ~/godot-bin/godot --headless --import
 
       - name: Essai automatique (un Grand Prix entier, des menus au podium)
-        run: timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai --coupe=0
+        run: |
+          timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai --coupe=0 &
+          a=$!
+          timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai2 --conduite &
+          b=$!
+          timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai3 --courses=bagarre:18,elimination:15,chrono:14 &
+          c=$!
+          wait $a && wait $b && wait $c
 
       - name: Exporter la version PC (.exe)
         run: |
@@ -191,4 +198,4 @@ jobs:
           NOTES
           gh release delete dernier --yes --cleanup-tag || true
           gh release create dernier fichiers/pc/*.zip fichiers/quest/*.apk --target "$GITHUB_SHA" \
-            --title "Turbo Toupie 1.0 (compilation ${{ github.run_number }})" --notes-file notes.md
+            --title "Turbo Toupie 1.1 (compilation ${{ github.run_number }})" --notes-file notes.md

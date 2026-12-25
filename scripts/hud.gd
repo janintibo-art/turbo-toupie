@@ -36,6 +36,10 @@ var _case_vue: SubViewport
 var _creme: Control
 var _creme_t := 0.0
 var _carte: Control
+var _coeurs: Control
+var _nb_coeurs := Vector2i(-1, -1)
+var _epaule: ProgressBar
+var _epaule_nom: Label
 var _carte_ligne := PackedVector2Array()
 var _carte_t := Transform2D()
 var _carte_karts: Array = []
@@ -117,7 +121,7 @@ func _faire_course() -> void:
 		l[0].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		y += l[1]
 	var bas := VBoxContainer.new()
-	_ancre(bas, Vector4(0, 1, 0, 1), Vector4(40, -178, 560, -34))
+	_ancre(bas, Vector4(0, 1, 0, 1), Vector4(40, -232, 560, -34))
 	bas.add_theme_constant_override("separation", 6)
 	_course.add_child(bas)
 	_vitesse = _texte(bas, 58, Color.WHITE, 14)
@@ -128,6 +132,19 @@ func _faire_course() -> void:
 	_jauge.add_theme_stylebox_override("background", _boite(Color(ENCRE, 0.75), CREME, 4, 13))
 	_jauge.add_theme_stylebox_override("fill", _boite(TURQUOISE, CREME, 4, 13))
 	bas.add_child(_jauge)
+	_epaule_nom = _texte(bas, 20, Color.WHITE, 8)
+	_epaule = ProgressBar.new()
+	_epaule.custom_minimum_size = Vector2(260, 16)
+	_epaule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_epaule.show_percentage = false
+	_epaule.add_theme_stylebox_override("background", _boite(Color(ENCRE, 0.75), CREME, 3, 8))
+	_epaule.add_theme_stylebox_override("fill", _boite(ORANGE, CREME, 3, 8))
+	bas.add_child(_epaule)
+	_coeurs = Control.new()
+	_coeurs.position = Vector2(48, 218)
+	_coeurs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coeurs.draw.connect(_dessine_coeurs)
+	_course.add_child(_coeurs)
 	_objet = _texte(_course, 38, Color.WHITE, 12)
 	_ancre(_objet, Vector4(0.5, 0, 0.5, 0), Vector4(-600, 184, 600, 236))
 	_objet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -209,7 +226,7 @@ func _dessine_creme() -> void:
 
 
 ## Affiche le tableau de bord avec le plan du circuit ; un plan vide le range.
-func montrer_course(plan: PackedVector3Array) -> void:
+func montrer_course(plan: PackedVector3Array, ferme := true) -> void:
 	_course.visible = not plan.is_empty()
 	_case.visible = false
 	_creme.visible = false
@@ -224,7 +241,18 @@ func montrer_course(plan: PackedVector3Array) -> void:
 	_carte_ligne.clear()
 	for i in range(0, plan.size(), 4):
 		_carte_ligne.append(_carte_t * Vector2(plan[i].x, plan[i].z))
-	_carte_ligne.append(_carte_ligne[0])
+	if ferme:
+		_carte_ligne.append(_carte_ligne[0])
+
+
+func _dessine_coeurs() -> void:
+	for i in _nb_coeurs.y:
+		for passe in 2:
+			var p := PackedVector2Array()
+			for j in 28:
+				var a := TAU * j / 28.0
+				p.append(Vector2(26 + i * 60, 26) + Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) * (1.75 if passe == 0 else 1.35))
+			_coeurs.draw_colored_polygon(p, CREME if passe == 0 else (Color("FF3B5C") if i < _nb_coeurs.x else ENCRE))
 
 
 func _dessine_carte() -> void:
@@ -242,9 +270,18 @@ func maj_course(t: Dictionary) -> void:
 	_place.text = Piste.texte_place(t["place"]).to_lower()
 	_place.modulate = JAUNE if t["place"] == 1 else Color.WHITE
 	_sur.text = "sur %d" % t["total"]
-	_tour.text = "TOUR %d / %d" % [t["tour"], t["tours"]]
+	_tour.text = t["titre"]
 	_temps.text = "0:00.00" if t["attente"] else Piste.fmt_time(t["temps"])
-	_record.text = "MEILLEUR TOUR " + Piste.fmt_time(t["best"]) if t["best"] > 0.0 else ""
+	_record.text = t["info"]
+	_place.visible = t["total"] > 1
+	_sur.visible = t["total"] > 1
+	_coeurs.visible = t["coeurs_max"] > 0 and t["titre"] == "BAGARRE"
+	if _nb_coeurs != Vector2i(t["coeurs"], t["coeurs_max"]):
+		_nb_coeurs = Vector2i(t["coeurs"], t["coeurs_max"])
+		_coeurs.queue_redraw()
+	_epaule.value = t["epaule"] * 100.0
+	_epaule_nom.text = "COUP D'ÉPAULE" + (" PRÊT" if t["epaule"] >= 1.0 else "")
+	_epaule_nom.modulate = ORANGE.lightened(0.3) if t["epaule"] >= 1.0 else Color(1, 1, 1, 0.6)
 	_vitesse.text = "%d km/h" % t["kmh"]
 	_jauge.value = t["charge"]
 	_jauge_nom.text = t["jauge"]

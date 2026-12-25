@@ -20,7 +20,8 @@ const NB_TRACES := 700
 
 func construire(p_k: Karts, detail: float) -> void:
 	k = p_k
-	_herbes(detail)
+	if not k.def.has("aerien"):
+		_herbes(detail)
 	_tribunes(detail)
 	_bord_de_piste()
 	_monument()
@@ -70,6 +71,9 @@ func _herbes(detail: float) -> void:
 		var mat: Material = _vent(0.3 if g == 0 else 0.04, 0.9 if genres[g].ends_with("*") else 0.0)
 		var d0 := 0.0
 		while d0 < k.length:
+			if not k._bati(d0):
+				d0 += pas
+				continue
 			var poses := []
 			for i in int((34 if g == 0 else 9) * detail):
 				var d := d0 + r.randf() * pas
@@ -104,7 +108,7 @@ func _tribunes(detail: float) -> void:
 	var poses := []
 	var coul := []
 	for p in k.tribunes:
-		var t := k._sur(p[0], p[1] * 24.0, -0.4)
+		var t := k._bord(p[0], p[1] * (27.0 if k.def.has("arene") else 24.0), 2.0 if k.def.has("arene") else -0.4)
 		var b := Basis.looking_at(t.basis.x * p[1], Vector3.UP)
 		var tr := Transform3D(b, t.origin)
 		Jouet.pose(self, mesh).transform = tr
@@ -135,7 +139,11 @@ func _bord_de_piste() -> void:
 	var marques := ["GOMME ÉCLAIR", "SODA BOUM", "PNEUS TORTUE", "HUILE DE COUDE", "CIRQUE PIXO", "TURBO-TARTE", "RADIO KLAXON"]
 	var d := 110.0
 	var i := 0
-	while d < k.length - 60.0:
+	while d < k.length - 60.0 and k.tube <= 0.0:
+		if not k._bati(d) or (k.def.has("aerien") and (i % 2 == 0 or k.frame(d).basis.y.y < 0.85)):
+			i += 1
+			d += 62.0
+			continue
 		match i % 4:
 			0, 2:
 				var cote := -signf(k.courbe(d)) if absf(k.courbe(d)) > 0.004 else (1.0 if i % 8 < 4 else -1.0)
@@ -294,7 +302,7 @@ func maj(delta: float) -> void:
 	_air.global_position = (k.moi["n"] as Node3D).global_position + Vector3.UP * 5.0
 	# Traces de pneus sous chaque kart qui dérape ou part en toupie.
 	for q in k.karts:
-		if (q["der"] == 0.0 and q["vrille"] <= 0.0) or q["h"] > 0.05 or absf(q["x"]) > Karts.ROUTE:
+		if (q["der"] == 0.0 and q["vrille"] <= 0.0) or q["h"] > 0.05 or absf(q["x"]) > k.demi_route:
 			_derniere.erase(q["p"])
 			continue
 		var n: Node3D = q["n"]
@@ -305,7 +313,7 @@ func maj(delta: float) -> void:
 			if l < 0.9:
 				continue
 			if l < 6.0:
-				var b := Basis.looking_at(p - av, Vector3.UP)
+				var b := Basis.looking_at(p - av, n.global_basis.y)
 				for s in [-0.86, 0.86]:
 					_traces.set_instance_transform(_it, Transform3D(b * Basis.from_scale(Vector3(1, 1, l * 1.06)), (p + av) * 0.5 + n.global_basis.x * s + n.global_basis.y * 0.085))
 					_it = (_it + 1) % NB_TRACES

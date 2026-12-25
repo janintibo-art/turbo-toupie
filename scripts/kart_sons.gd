@@ -50,7 +50,7 @@ func _plat(s: AudioStream, vol: float) -> AudioStreamPlayer:
 
 ## Régime du moteur : il monte dans chaque rapport puis retombe un peu au suivant.
 static func regime(v: float) -> float:
-	var g := clampf(v / Karts.VMAX, 0.0, 1.6) * 3.0
+	var g := clampf(absf(v) / Karts.VMAX, 0.0, 1.6) * 3.0
 	var r := minf(floorf(g), 3.0)
 	return 0.62 + r * 0.2 + (g - r) * 0.42
 
@@ -69,6 +69,8 @@ func maj(delta: float) -> void:
 	_gomme.pitch_scale = 0.9 + 0.1 * Karts.palier(m) + 0.12 * absf(m["braq"])
 	for e in _rivaux:
 		var q: Dictionary = e[0]
+		if q in k.sortis:
+			(e[1] as AudioStreamPlayer3D).volume_db = -80.0
 		(e[1] as AudioStreamPlayer3D).pitch_scale = regime(q["v"]) * (0.92 + 0.025 * q["p"]) * (1.35 if q["petit"] > 0.0 else 1.0)
 	# Le public : on l'entend depuis la tribune la plus proche, plus fort quand il s'enflamme.
 	var ici: Vector3 = (m["n"] as Node3D).global_position
@@ -79,7 +81,7 @@ func maj(delta: float) -> void:
 			d2 = ici.distance_squared_to(p)
 			pres = p
 	_foule.global_position = pres
-	_foule.volume_db = -9.0 + 7.0 * k.monde.joie
+	_foule.volume_db = -9.0 + 7.0 * k.monde.joie if not k.monde.gradins.is_empty() else -80.0
 
 
 func silence() -> void:

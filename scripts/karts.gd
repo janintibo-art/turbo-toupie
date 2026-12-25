@@ -1,7 +1,7 @@
 class_name Karts
 extends Piste
 ## TURBO TOUPIE : de vraies courses de karts. On tourne le volant, on dérape pour gagner un mini-turbo,
-## on ramasse pièces et cadeaux, 8 pilotes, 14 circuits (kart_pistes.gd), en course libre ou en Grand Prix.
+## on ramasse pièces et cadeaux, 8 pilotes, 20 circuits (kart_pistes.gd), en course libre ou en Grand Prix.
 ## Chaque kart vit dans le repère de la route : d (avancée), x (travers), cap (angle), h (hauteur en saut).
 
 const PILOTES := [
@@ -38,11 +38,16 @@ const CHANCES := [
 	{"fusee": 18, "abeille": 18, "boomerang": 14, "tarte": 10, "ballon": 8, "ballons": 8, "aimant": 8, "gelee": 6, "bulle": 6, "fusees": 4},
 	{"fusees": 24, "comete": 14, "nuage": 12, "retrecisseur": 12, "abeille": 10, "meteore": 8, "tarte": 8, "fusee": 6, "klaxon": 6},
 ]
+## Bagarre (ou option ARMES) : rien que de quoi toucher les autres, et de quoi se protéger.
+const CHANCES_ARMES := {"ballon": 16, "ballons": 14, "boomerang": 17, "abeille": 17, "gelee": 9, "klaxon": 11, "meteore": 6, "bulle": 10}
 const POINTS := [15, 12, 10, 8, 6, 4, 2, 1]
 const VMAX := 45.0
 const ROUTE := 9.0
 const MUR := 18.5
-const TOURS := 3
+const VITESSES := [0.8, 1.0, 1.22]
+## Coup d'épaule : durée de la charge, attente avant la suivante.
+const EPAULE := 0.3
+const EPAULE_ATTENTE := 2.2
 const PALIERS := [0.55, 1.15, 1.9]
 const ELANS := [0.7, 1.2, 1.9]
 ## Vitesse de rotation du volant sans déraper (radians par seconde).
@@ -73,15 +78,46 @@ var _rng := RandomNumberGenerator.new()
 var _ev := {}
 var _glace := false
 var _pesanteur := 26.0
+## Règles de la course : mode ("course", "elimination", "bagarre", "chrono"), tours, rivaux, vitesse, objets, ferocite, miroir, coeurs.
+var regles := {}
+var mode := "course"
+var tours := 3
+## Largeurs du circuit : bord de la route, puis mur.
+var demi_route := ROUTE
+var mur := MUR
+## Rayon du tuyau ou de la gouttière (0 = route plate) ; complet = on peut en faire tout le tour.
+var tube := 0.0
+var complet := false
+var special := false
+## Distance de l'arrivée d'une descente (0 = on tourne en rond).
+var sprint := 0.0
+## Karts éliminés, du premier au dernier sorti.
+var sortis: Array = []
+var elim_t := 0.0
+## Contre-la-montre : la meilleure course déjà faite, rejouée par un kart transparent, et celle en cours.
+var fantome := PackedFloat32Array()
+var trace_f := PackedFloat32Array()
+var _fant: Node3D
+var _boucles: Array = []
 var monde: KartMonde
 var sons: KartSons
 
 
-func preparer(p_index: int, p_diff: int, pilote: int, p_manche: int) -> void:
+func preparer(p_index: int, p_diff: int, pilote: int, p_manche: int, p_regles := {}) -> void:
 	index = p_index
 	diff = p_diff
 	manche = p_manche
 	def = PISTES[index]
+	regles = {"mode": "course", "tours": 3, "rivaux": 7, "vitesse": 1, "objets": 1, "ferocite": 1, "miroir": false, "coeurs": 4}
+	regles.merge(p_regles, true)
+	mode = regles["mode"]
+	tours = regles["tours"]
+	tube = def.get("tube", 0.0)
+	complet = def.get("complet", false)
+	special = def.has("aerien") or def.has("versant")
+	demi_route = def.get("demi", ROUTE)
+	mur = def.get("mur", MUR)
+	elim_t = 26.0
 	_glace = def.get("glace", false)
 	_pesanteur = def.get("gravite", 26.0)
 	_rng.seed = 40 + index
@@ -97,38 +133,129 @@ func preparer(p_index: int, p_diff: int, pilote: int, p_manche: int) -> void:
 	var detail: float = [0.4, 0.75, 1.0, 1.3][clampi(game.menus.graphics, 0, 3)] if game != null else 1.0
 	monde.construire(self, minf(detail, 0.45) if OS.has_feature("quest") else detail)
 	countdown = 4.0
+	if fantome.size() >= 8:
+		_fant = Node3D.new()
+		add_child(_fant)
+		Jouet.kart(_fant, PILOTES[pilote], pilote + 1)
+		for g in _fant.find_children("*", "GeometryInstance3D", true, false):
+			g.transparency = 0.6
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # ------------------------------------------------------------------ piste
 func _tracer() -> void:
-	var pts: Array = def["pts"]
+	var pts := _points()
 	var m := pts.size()
 	var curve := Curve3D.new()
 	curve.bake_interval = 1.0
 	for i in m + 1:
-		var a := _pt(pts[i % m])
-		var h := (_pt(pts[(i + 1) % m]) - _pt(pts[(i - 1 + m) % m])) / 6.0
+		var a: Vector3 = pts[i % m]
+		var h: Vector3 = (pts[(i + 1) % m] - pts[(i - 1 + m) % m]) / 6.0
 		curve.add_point(a, -h, h)
 	length = curve.get_baked_length()
 	_n = int(length / STEP)
 	_step = length / _n
+	if def.has("arrivee"):
+		sprint = _longueur(curve, def["arrivee"])
+		tours = 1
 	for i in _n:
 		_pos.append(curve.sample_baked(i * _step, true))
 	for i in _n:
-		var f := (_pos[(i + 1) % _n] - _pos[(i - 1 + _n) % _n]).normalized()
-		_fwd.append(f)
+		_fwd.append((_pos[(i + 1) % _n] - _pos[(i - 1 + _n) % _n]).normalized())
+	if def.has("aerien"):
+		_orienter(curve)
+		return
+	for i in _n:
+		var f := _fwd[i]
 		_up.append((Vector3.UP - f * f.y).normalized())
 	# Courbure lissée : positive quand la route tourne à droite.
 	var brut := []
 	for i in _n:
 		var a := _fwd[i]
 		var b := _fwd[(i + 1) % _n]
-		brut.append(-Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) / _step * -1.0)
+		brut.append(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) / _step)
+	_lisser_courbe(brut)
+
+
+func _lisser_courbe(brut: Array) -> void:
 	for i in _n:
 		var s := 0.0
 		for j in range(-4, 5):
 			s += brut[(i + j + _n) % _n]
 		_k.append(s / 9.0)
+
+
+## Longueur du tracé jusqu'à un de ses points.
+func _longueur(curve: Curve3D, point: int) -> float:
+	var l := 0.0
+	for i in point:
+		var av := curve.sample(i, 0.0)
+		for j in range(1, 25):
+			var p := curve.sample(i, j / 24.0)
+			l += p.distance_to(av)
+			av = p
+	return l
+
+
+## Points du tracé ; ["boucle", rayon, décalage] glisse un looping à cet endroit.
+func _points() -> Array:
+	var r := []
+	var brut: Array = def["pts"]
+	for i in brut.size():
+		var e: Array = brut[i]
+		if e[0] is String:
+			var a := _pt(brut[i - 1])
+			var dir := _pt(brut[(i + 1) % brut.size()]) - a
+			dir.y = 0.0
+			dir = dir.normalized()
+			var droite := dir.cross(Vector3.UP)
+			var base := a + dir * 34.0
+			_boucles.append(r.size())
+			for j in 9:
+				var phi := TAU * j / 8.0
+				r.append(base + dir * sin(phi) * e[1] + Vector3.UP * (1.0 - cos(phi)) * e[1] + droite * e[2] * j / 8.0)
+		else:
+			r.append(_pt(e))
+	if regles.get("miroir", false):
+		return r.map(func(p): return Vector3(-p.x, p.y, p.z))
+	return r
+
+
+## Circuits en l'air : la route se penche dans les virages et garde les roues collées dans les loopings.
+func _orienter(curve: Curve3D) -> void:
+	var dans := PackedByteArray()
+	dans.resize(_n)
+	var l := 0.0
+	for i in curve.point_count - 1:
+		var debut := l
+		var av := curve.sample(i, 0.0)
+		for j in range(1, 25):
+			var p := curve.sample(i, j / 24.0)
+			l += p.distance_to(av)
+			av = p
+		for b in _boucles:
+			if i >= b and i < b + 8:
+				for q in range(int(debut / _step), int(l / _step) + 1):
+					dans[q % _n] = 1
+	var haut := []
+	for i in _n:
+		var f := _fwd[i]
+		var u: Vector3 = haut[i - 1] if i > 0 and dans[i] == 1 else Vector3.UP
+		haut.append((u - f * u.dot(f)).normalized())
+	var brut := []
+	for i in _n:
+		brut.append((_fwd[(i + 1) % _n] - _fwd[i]).dot(_fwd[i].cross(haut[i])) / _step)
+	_lisser_courbe(brut)
+	var penche := []
+	var dev: float = def.get("devers", 0.0)
+	for i in _n:
+		var u: Vector3 = haut[i]
+		penche.append(u if dans[i] == 1 else u.rotated(_fwd[i], clampf(_k[i] * dev, -0.7, 0.7)))
+	for i in _n:
+		var s := Vector3.ZERO
+		for j in range(-6, 7):
+			s += penche[(i + j + _n) % _n]
+		_up.append((s - _fwd[i] * s.dot(_fwd[i])).normalized())
 
 
 static func _pt(p: Array) -> Vector3:
@@ -137,6 +264,80 @@ static func _pt(p: Array) -> Vector3:
 
 func courbe(d: float) -> float:
 	return _k[int(fposmod(d, length) / _step) % _n]
+
+
+## Une descente n'a de route qu'entre le départ et l'arrivée.
+func _bati(d: float) -> bool:
+	return sprint <= 0.0 or d < sprint + 110.0 or d > length - 80.0
+
+
+## Profil des routes en l'air : une liste de bandes [point, point, travers, travers], vues du côté gauche de a vers b.
+func _profil() -> Array:
+	var r := []
+	if tube > 0.0:
+		var bord := PI * tube if complet else mur + 1.0
+		var nb := 28 if complet else 16
+		for i in nb:
+			var x0 := -bord + 2.0 * bord * i / nb
+			var x1 := -bord + 2.0 * bord * (i + 1) / nb
+			var a := Vector2(sin(x0 / tube) * tube, tube - cos(x0 / tube) * tube)
+			var b := Vector2(sin(x1 / tube) * tube, tube - cos(x1 / tube) * tube)
+			r.append([a, b, x0, x1])
+			var c := Vector2(0, tube)
+			r.append([c + (b - c) * (1.0 + 0.7 / tube), c + (a - c) * (1.0 + 0.7 / tube), x1, x0])
+			if not complet and i == 0:
+				r.append([c + (a - c) * (1.0 + 0.7 / tube), a, -bord, -bord])
+			if not complet and i == nb - 1:
+				r.append([b, c + (b - c) * (1.0 + 0.7 / tube), bord, bord])
+		return r
+	var w := demi_route + 0.7
+	for e in [[-w, 0, w, 0], [w, 0, w, 1.1], [w, 1.1, w + 0.7, 1.1], [w + 0.7, 1.1, w + 0.7, -1.2], [w + 0.7, -1.2, -w - 0.7, -1.2], [-w - 0.7, -1.2, -w - 0.7, 1.1], [-w - 0.7, 1.1, -w, 1.1], [-w, 1.1, -w, 0]]:
+		var a := Vector2(e[0], e[1])
+		var b := Vector2(e[2], e[3])
+		r.append([a, b, a.x, b.x])
+	return r
+
+
+func _route_en_l_air(m: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ix := 0
+	for e in _profil():
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		var dir := (b - a).normalized()
+		var nor := Vector2(-dir.y, dir.x)
+		for q in _n + 1:
+			var t := frame(q * _step)
+			var nn := t.basis.x * nor.x + t.basis.y * nor.y
+			for p in [[a, e[2]], [b, e[3]]]:
+				st.set_normal(nn)
+				st.set_uv(Vector2(p[1], q * _step))
+				st.add_vertex(t.origin + t.basis.x * p[0].x + t.basis.y * p[0].y)
+			if q < _n and _bati(q * _step):
+				for o in [0, 2, 1, 1, 2, 3]:
+					st.add_index(ix + q * 2 + o)
+		ix += (_n + 1) * 2
+	Jouet.pose(self, st.commit(), m, false)
+
+
+func _piliers() -> void:
+	var poses := []
+	var d := 20.0
+	while d < length:
+		var t := frame(d)
+		if t.basis.y.y > 0.75 and _bati(d):
+			var libre := true
+			for i in range(0, _n, 2):
+				var p := _pos[i]
+				if p.y < t.origin.y - 6.0 and Vector2(p.x - t.origin.x, p.z - t.origin.z).length() < 15.0:
+					libre = false
+					break
+			var h := t.origin.y - 1.0 + 40.0
+			if libre:
+				poses.append(Transform3D(Basis.from_scale(Vector3(1, h, 1)), Vector3(t.origin.x, t.origin.y - 1.0 - h / 2.0, t.origin.z)))
+		d += 38.0
+	_multi(Jouet.forme([["cyl", Vector3.ZERO, Vector3(2.0, 1.0, 2.0), def["vib"][1]]]), poses)
 
 
 func _route() -> void:
@@ -150,6 +351,16 @@ func _route() -> void:
 	m.set_shader_parameter("bas2", def["sol"][1])
 	m.set_shader_parameter("motif", float(def["motif"]))
 	m.set_shader_parameter("lueur", def.get("lueur", 0.0))
+	m.set_shader_parameter("large", 200.0 if complet else demi_route)
+	if def.has("aerien") and tube <= 0.0:
+		# Les rambardes prennent les couleurs du circuit.
+		m.set_shader_parameter("bas", c[1])
+		m.set_shader_parameter("bas2", c[1].darkened(0.15))
+	m.set_shader_parameter("fenetres", 1.0 if complet else 0.0)
+	if def.has("aerien"):
+		_route_en_l_air(m)
+		_piliers()
+		return
 	# Une bande unique : route au milieu, bas-côtés, puis un bord qui plonge sous le terrain.
 	var prof := [Vector2(-25, -3), Vector2(-21, 0), Vector2(-9, 0), Vector2(9, 0), Vector2(21, 0), Vector2(25, -3)]
 	var v := PackedVector3Array()
@@ -163,6 +374,8 @@ func _route() -> void:
 			nn.append(t.basis.y)
 			uv.append(Vector2(p.x, r * _step))
 	for r in _n:
+		if not _bati(r * _step):
+			continue
 		for q in 5:
 			var a := r * 6 + q
 			ix.append_array([a, a + 6, a + 1, a + 1, a + 6, a + 7])
@@ -201,6 +414,8 @@ func _terrain() -> void:
 	_gd.fill(90.0)
 	var ray := int(90.0 / MAILLE)
 	for i in range(0, _n, 3):
+		if not _bati(i * _step):
+			continue
 		var p := _pos[i]
 		var cx := int((p.x - lo.x) / MAILLE)
 		var cz := int((p.z - lo.y) / MAILLE)
@@ -221,6 +436,15 @@ func _terrain() -> void:
 	var nn := PackedVector3Array()
 	var ix := PackedInt32Array()
 	var fond: float = def["eau"]
+	var versant: bool = def.has("versant")
+	var p0 := _pos[0]
+	var p1 := _pos[int(sprint / _step) % _n]
+	if p0.z > p1.z:
+		var ech := p0
+		p0 = p1
+		p1 = ech
+	var z0 := p0.z
+	var z1 := maxf(p1.z, z0 + 1.0)
 	var haut: float = def.get("relief", 26.0)
 	for z in _gn.y:
 		for x in _gn.x:
@@ -231,7 +455,12 @@ func _terrain() -> void:
 			var wz := lo.y + z * MAILLE
 			var bord := minf(minf(x, _gn.x - 1 - x), minf(z, _gn.y - 1 - z)) * MAILLE
 			var relief := bruit.get_noise_2d(wx, wz) * haut + 3.0
+			if versant:
+				# À flanc de montagne : le terrain descend avec la route.
+				relief += remap(clampf(wz, z0, z1), z0, z1, p0.y, p1.y)
 			var h := lerpf(_gh[g] - (1.6 if d < 24.0 else 0.4), relief, w)
+			if def.has("aerien"):
+				h = relief + def.get("sol_h", 0.0)
 			h = lerpf(fond - 6.0, h, smoothstep(0.0, 60.0, bord))
 			_gh[g] = h
 			v.append(Vector3(wx, h, wz))
@@ -293,6 +522,13 @@ var tribunes := []
 
 
 func _places_tribunes() -> void:
+	if def.has("arene"):
+		for i in 8:
+			var d := length * i / 8.0
+			tribunes.append([d, -signf(courbe(d))])
+		return
+	if def.has("aerien"):
+		return
 	tribunes = [[-24.0, 1.0], [-24.0, -1.0], [22.0, 1.0], [22.0, -1.0]]
 	var dm := 200.0
 	for i in range(150, int(length) - 150, 8):
@@ -302,7 +538,7 @@ func _places_tribunes() -> void:
 
 
 func _decor() -> void:
-	var gradins := tribunes.map(func(p): return _sur(p[0], p[1] * 28.0, 0.0).origin)
+	var gradins := tribunes.map(func(p): return _bord(p[0], p[1] * 28.0, 0.0).origin)
 	for e in def["decor"]:
 		var poses := []
 		var essais := 0
@@ -323,16 +559,20 @@ func _decor() -> void:
 			_multi(Jouet.decor(e[2]), poses, Jouet.mat_lueur(), false)
 	# Pneus à l'extérieur des virages serrés, lanternes ou parasols le long des lignes droites.
 	var pneus := []
-	var d := 0.0
+	var d := length if def.has("aerien") else 0.0
 	while d < length:
 		var k := courbe(d)
-		if absf(k) > 0.013:
+		if absf(k) > 0.013 and _bati(d):
 			var t := frame(d)
 			pneus.append(Transform3D(t.basis, t.origin - t.basis.x * signf(k) * 20.3))
 		d += 1.7
 	_multi(Jouet.decor("pneus"), pneus)
-	# Portique de départ.
-	var t := frame(2.0)
+	_portique(frame(2.0), def["name"])
+	if sprint > 0.0:
+		_portique(frame(sprint), "ARRIVÉE")
+
+
+func _portique(t: Transform3D, texte: String) -> void:
 	var arc := []
 	var a: Color = def["vib"][0]
 	for s in [-1.0, 1.0]:
@@ -344,7 +584,7 @@ func _decor() -> void:
 			arc.append(["boite", Vector3(-10.5 + i, 6.6 + j * 0.5, 0), Vector3(1.0, 0.5, 0.75), Color.WHITE if (i + j) % 2 == 0 else Color("2B2233")])
 	Jouet.pose(self, Jouet.forme(arc)).transform = t
 	var l := Label3D.new()
-	l.text = def["name"]
+	l.text = texte
 	l.font_size = 128
 	l.pixel_size = 0.011
 	l.outline_size = 20
@@ -356,25 +596,40 @@ func _decor() -> void:
 func _objets() -> void:
 	for n in ["piece", "boite", "nuage", "creme", "cible"] + OBJETS.keys():
 		_mesh[n] = Jouet.decor(n)
-	var rangs := 5
+	var rangs: int = [0, 5, 10, 5][regles["objets"]]
+	if mode == "bagarre":
+		rangs = 5 if def.has("arene") else 10
+	elif mode == "chrono":
+		rangs = 0
+	elif sprint > 0.0:
+		rangs *= 2
+	var xs := [-6.0, -2.0, 2.0, 6.0]
+	if complet:
+		xs = [-0.8, -0.53, -0.27, 0.0, 0.27, 0.53, 0.8].map(func(q): return q * PI * tube)
+	elif demi_route > ROUTE:
+		xs = [-0.8, -0.4, 0.0, 0.4, 0.8].map(func(q): return q * demi_route)
 	for r in rangs:
 		var d := length * (r + 0.6) / rangs
-		for x in [-6.0, -2.0, 2.0, 6.0]:
+		if not _bati(d):
+			continue
+		for x in xs:
 			_cadeaux.append(_poser(_mesh["boite"], d, x, 1.2))
 	# Guirlandes de pièces à l'intérieur des virages, là où il faut passer.
 	var d := 70.0
-	while d < length - 60.0:
+	var bout := sprint if sprint > 0.0 else length
+	while d < bout - 60.0:
 		var cote := clampf(courbe(d + 12.0) * 330.0, -6.5, 6.5)
 		if absf(cote) < 1.0:
 			cote = _rng.randf_range(-6.0, 6.0)
 		for i in 5:
-			_pieces.append(_poser(_mesh["piece"], d + i * 4.0, cote, 0.9))
+			# Dans le tuyau, les pièces montent en spirale sur les parois.
+			_pieces.append(_poser(_mesh["piece"], d + i * 4.0, cote * 3.0 + i * 3.2 * signf(cote) if complet else cote, 0.9))
 		d += _rng.randf_range(95.0, 150.0)
 	# Flèches d'élan et tremplins sur les parties droites.
 	var libre := []
 	d = 60.0
-	while d < length - 80.0:
-		if absf(courbe(d)) < 0.008 and absf(courbe(d + 25.0)) < 0.009 and absf(courbe(d + 45.0)) < 0.013:
+	while d < bout - 80.0:
+		if absf(frame(d).basis.z.y) < (0.35 if def.has("versant") else 0.2) and frame(d).basis.y.y > 0.8 and absf(courbe(d)) < 0.008 and absf(courbe(d + 25.0)) < 0.009 and absf(courbe(d + 45.0)) < 0.013:
 			libre.append(d)
 			d += 110.0
 		else:
@@ -388,10 +643,11 @@ func _objets() -> void:
 			fl.append(["boite", Vector3(s * 0.95, 0.08, 1.6 - i * 1.7), Vector3(2.5, 0.1, 0.6), Color("38F5C8"), Vector3(0, s * -35, 0)])
 	var fleche := Jouet.forme(fl)
 	for i in libre.size():
-		var x := 0.0 if i % 2 == 0 else _rng.randf_range(-4.5, 4.5)
-		var mi := Jouet.pose(self, rampe if i % 2 == 0 else fleche, null if i % 2 == 0 else Jouet.mat_lueur(), false)
+		var saute: bool = i % 2 == 0 and tube <= 0.0
+		var x := 0.0 if saute else _rng.randf_range(-0.5, 0.5) * (PI * tube if complet else demi_route)
+		var mi := Jouet.pose(self, rampe if saute else fleche, null if saute else Jouet.mat_lueur(), false)
 		mi.transform = _sur(libre[i], x, 0.0)
-		(_tremplins if i % 2 == 0 else _elans).append({"d": libre[i], "x": x})
+		(_tremplins if saute else _elans).append({"d": libre[i], "x": x})
 
 	_lacher(libre)
 
@@ -421,7 +677,7 @@ func _maj_betes(delta: float) -> void:
 		e["x"] = sin(a) * 8.0
 		e["fuite"] = maxf(0.0, e["fuite"] - delta)
 		for k in karts:
-			if e["fuite"] <= 0.0 and k["h"] < 1.3 and absf(_ecart(k["d"], e["d"])) < 1.7 and absf(k["x"] - e["x"]) < 1.7:
+			if e["fuite"] <= 0.0 and k["h"] < 1.3 and absf(_ecart(k["d"], e["d"])) < 1.7 and absf(_dx(k["x"], e["x"])) < 1.7:
 				# Elle s'envole en rouspétant et revient plus loin ; le kart part en toupie, sauf s'il est protégé.
 				e["fuite"] = 2.2
 				_toucher(k, null)
@@ -452,8 +708,28 @@ func _maj_betes(delta: float) -> void:
 		n.transform = Transform3D(t.basis * tourne, t.origin)
 
 
+## Le même repère sans la courbure du tuyau (pour poser le décor autour).
+func _bord(d: float, x: float, h: float) -> Transform3D:
+	var t := frame(d)
+	return Transform3D(t.basis, t.origin + t.basis.x * x + t.basis.y * h)
+
+
+## Écart de travers entre deux choses ; dans un tuyau complet, on compte par le plus court.
+func _dx(a: float, b: float) -> float:
+	return wrapf(a - b, -PI * tube, PI * tube) if complet else a - b
+
+
+## Distance de travers au milieu de la route, vue du dessus.
+func _travers(x: float) -> float:
+	return sin(x / tube) * tube if tube > 0.0 else x
+
+
 func _sur(d: float, x: float, h: float) -> Transform3D:
 	var t := frame(d)
+	if tube > 0.0:
+		var a := x / tube
+		var n := t.basis.y * cos(a) - t.basis.x * sin(a)
+		return Transform3D(Basis(t.basis.x * cos(a) + t.basis.y * sin(a), n, t.basis.z), t.origin + t.basis.y * tube - n * (tube - h))
 	return Transform3D(t.basis, t.origin + t.basis.x * x + t.basis.y * h)
 
 
@@ -468,6 +744,7 @@ func _grille(pilote: int) -> void:
 	var ordre := range(PILOTES.size())
 	ordre.erase(pilote)
 	ordre.shuffle()
+	ordre.resize(clampi(0 if mode == "chrono" else regles["rivaux"], 0, 7))
 	ordre.append(pilote)
 	for place in ordre.size():
 		var p: Dictionary = PILOTES[ordre[place]]
@@ -504,10 +781,18 @@ func _grille(pilote: int) -> void:
 		var k := {"p": ordre[place], "nom": p["nom"], "n": n, "m": m, "fum": fum, "bulle": bulle, "moi": ordre[place] == pilote,
 			"d": -6.0 - place * 5.0, "x": -4.0 if place % 2 == 0 else 4.0, "cap": 0.0, "h": 0.0, "vh": 0.0, "v": 0.0, "der": 0.0, "charge": 0.0,
 			"elan": 0.0, "force": 1.0, "vrille": 0.0, "colle": 0.0, "bul_t": 0.0, "com": 0.0, "pieces": 0, "obj": "", "obj_t": 0.0, "nb": 0, "fin": 0.0, "place": place + 1,
-			"braq": 0.0, "vis": 0.0, "ligne": randf_range(-3.0, 3.0), "niv": 1.0, "tick": randf() * TAU, "appui": false, "figure": 0.0, "repit": 0.0,
-			"aim": 0.0, "vol_t": 0.0, "creme": 0.0, "petit": 0.0, "taille": 1.0, "porte": null, "porte_n": "", "orbite": []}
+			"braq": 0.0, "vis": 0.0, "ligne": randf_range(-1.0, 1.0) * (PI * tube * 0.6 if complet else demi_route / 3.0), "niv": 1.0, "tick": randf() * TAU, "appui": false, "figure": 0.0, "repit": 0.0,
+			"aim": 0.0, "vol_t": 0.0, "creme": 0.0, "petit": 0.0, "taille": 1.0, "porte": null, "porte_n": "", "orbite": [],
+			"ep": 0.0, "ep_s": 0.0, "ep_t": 0.0, "pous": 0.0, "pous_de": null, "coeurs": regles["coeurs"], "touches": 0, "coeurs_n": []}
 		# Les meilleurs rivaux partent devant ; la difficulté choisie joue sur leur vitesse.
 		k["niv"] = 1.0 if k["moi"] else [0.88, 0.955, 1.0][diff] + 0.012 * (3 - place)
+		if mode == "bagarre":
+			if not k["moi"]:
+				var coeur := Jouet.forme([["boule", Vector3(-0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), Color("FF3B5C")], ["boule", Vector3(0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), Color("FF3B5C")], ["boite", Vector3(0, -0.02, 0), Vector3(0.3, 0.3, 0.2), Color("FF3B5C"), Vector3(0, 0, 45)]])
+				for i in k["coeurs"]:
+					var c := Jouet.pose(n, coeur, Jouet.mat_lueur(), false)
+					c.position = Vector3((i - (k["coeurs"] - 1) / 2.0) * 0.62, 2.75, 0)
+					k["coeurs_n"].append(c)
 		karts.append(k)
 		if k["moi"]:
 			moi = k
@@ -554,8 +839,8 @@ func _fumee() -> CPUParticles3D:
 	return f
 
 
-## Un pas de conduite. braq : -1 à 1 (droite), derape : bouton tenu, frein.
-func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: bool) -> void:
+## Un pas de conduite. braq : -1 à 1 (droite), derape : bouton tenu, frein et gaz : 0 à 1.
+func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: float, gaz := 1.0) -> void:
 	var p: Dictionary = PILOTES[k["p"]]
 	var kk := courbe(k["d"])
 	k["elan"] = maxf(0.0, k["elan"] - delta)
@@ -578,8 +863,8 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: bo
 		braq = 0.0
 		derape = false
 	var sol: bool = k["h"] <= 0.0
-	var herbe: bool = absf(k["x"]) > ROUTE and sol and k["elan"] <= 0.0 and k["com"] <= 0.0
-	var vm: float = VMAX * p["vit"] * k["niv"] * (1.0 + 0.006 * mini(k["pieces"], 10))
+	var herbe: bool = absf(k["x"]) > demi_route and sol and k["elan"] <= 0.0 and k["com"] <= 0.0
+	var vm: float = VMAX * VITESSES[regles["vitesse"]] * p["vit"] * k["niv"] * (1.0 + 0.006 * mini(k["pieces"], 10))
 	if herbe:
 		vm *= 0.55
 	if k["colle"] > 0.0:
@@ -587,8 +872,12 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: bo
 	if k["der"] == 0.0:
 		# Braquer à fond sans déraper fait perdre un peu de vitesse.
 		vm *= 1.0 - 0.09 * absf(k["braq"])
-	if frein:
-		vm *= 0.35
+	var humain: bool = k["moi"] and not auto and phase == "race"
+	if not humain:
+		vm *= 1.0 - 0.65 * frein
+	if def.has("pente"):
+		# On prend de la vitesse en descendant, on en perd en montant.
+		vm *= clampf(1.0 + frame(k["d"]).basis.z.y * def["pente"], 0.8, 1.35)
 	if k["petit"] > 0.0:
 		vm *= 0.8
 	if k["creme"] > 0.0 and not k["moi"]:
@@ -611,7 +900,19 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: bo
 		k["der"] = 0.0
 		k["charge"] = 0.0
 	var v: float = k["v"]
-	v = minf(v + acc * (1.1 - v / vm) * delta, vm) if v < vm else move_toward(v, vm, (38.0 if herbe or frein or k["vrille"] > 0.0 else 14.0) * delta)
+	if sprint > 0.0 and k["fin"] > 0.0 and k["d"] > sprint + 25.0:
+		v = move_toward(v, 0.0, 32.0 * delta)
+	elif humain and k["vrille"] <= 0.0 and k["com"] <= 0.0 and frein > 0.1:
+		# Frein ; une fois arrêté, marche arrière.
+		v = move_toward(v, 0.0, 46.0 * frein * delta) if v > 0.0 else move_toward(v, -11.0, 14.0 * delta)
+	elif humain and k["vrille"] <= 0.0 and k["com"] <= 0.0 and k["elan"] <= 0.0 and v > vm * gaz:
+		v = move_toward(v, vm * gaz, (38.0 if herbe else 11.0) * delta)
+	elif humain and gaz < 0.05 and v < 0.0 and k["vrille"] <= 0.0:
+		v = move_toward(v, 0.0, 11.0 * delta)
+	elif humain and k["vrille"] <= 0.0 and k["com"] <= 0.0 and k["elan"] <= 0.0:
+		v = minf(v + acc * (1.1 - v / vm) * delta, vm * gaz)
+	else:
+		v = minf(v + acc * (1.1 - v / vm) * delta, vm) if v < vm else move_toward(v, vm, (38.0 if herbe or frein > 0.0 or k["vrille"] > 0.0 else 14.0) * delta)
 	k["v"] = v
 	k["braq"] = lerpf(k["braq"], braq, clampf(delta * (4.5 if _glace else 9.0), 0.0, 1.0))
 	braq = k["braq"]
@@ -631,7 +932,7 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: bo
 				_ev["turbo"] = n
 		k["der"] = 0.0
 		k["charge"] = 0.0
-	var taux: float = braq * (VOLANT * p["man"]) * clampf(v / 14.0, 0.0, 1.0)
+	var taux: float = braq * (VOLANT * p["man"]) * clampf(v / 14.0, -1.0, 1.0)
 	if k["der"] != 0.0:
 		var s: float = k["der"]
 		taux = s * (1.3 + 0.95 * braq * s) * p["man"]
@@ -642,15 +943,31 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: bo
 				_ev["palier"] = palier(k)
 	if not sol:
 		taux *= 0.45
-	var dd: float = v * cos(k["cap"]) / maxf(1.0 - k["x"] * kk, 0.35) * delta
+	var dd: float = v * cos(k["cap"]) / maxf(1.0 - _travers(k["x"]) * kk, 0.35) * delta
 	k["cap"] = clampf(k["cap"] + taux * delta - kk * dd, -1.1, 1.1)
 	if absf(braq) < 0.1 and k["der"] == 0.0:
 		# Petite aide : le kart se remet doucement dans l'axe quand on lâche le volant.
 		k["cap"] = lerpf(k["cap"], 0.0, clampf(delta * 0.9, 0.0, 1.0))
 	k["x"] += v * sin(k["cap"]) * delta
-	if absf(k["x"]) > MUR:
-		k["x"] = signf(k["x"]) * MUR
-		if signf(k["cap"]) == signf(k["x"]) and absf(k["cap"]) > 0.08:
+	# Coup d'épaule : une charge brève sur le côté ; celui qui la reçoit est poussé.
+	k["ep"] = maxf(0.0, k["ep"] - delta)
+	k["ep_t"] = maxf(0.0, k["ep_t"] - delta)
+	if k["ep"] > 0.0:
+		k["x"] += k["ep_s"] * 14.0 * delta
+	k["x"] += k["pous"] * delta
+	k["pous"] = move_toward(k["pous"], 0.0, 22.0 * delta)
+	if tube > 0.0 and k["h"] <= 0.0:
+		# Sur les parois, il faut de la vitesse pour tenir.
+		k["x"] -= sin(k["x"] / tube) * (1.5 + 14.0 * clampf(1.0 - absf(v) / 26.0, 0.0, 1.0)) * delta
+	if complet:
+		k["x"] = wrapf(k["x"], -PI * tube, PI * tube)
+	elif absf(k["x"]) > mur:
+		k["x"] = signf(k["x"]) * mur
+		if absf(k["pous"]) > 6.0 and k["pous_de"] != null:
+			# Envoyé dans le mur : c'est la toupie.
+			_toucher(k, k["pous_de"])
+		k["pous"] = 0.0
+		if signf(k["cap"]) == signf(k["x"]) and absf(k["cap"]) > 0.08 and v > 0.0:
 			k["v"] *= 0.8
 			k["cap"] = -signf(k["x"]) * 0.18
 			k["der"] = 0.0
@@ -675,6 +992,25 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: bo
 	_ramasser(k, prev)
 
 
+## Donne un coup d'épaule du côté demandé ; sans côté, vers le voisin le plus proche.
+func charger(k: Dictionary, cote: float) -> void:
+	if k["ep_t"] > 0.0 or k["vrille"] > 0.0 or k["h"] > 0.6:
+		return
+	if absf(cote) < 0.25:
+		var pres := 9.0
+		cote = 1.0
+		for q in karts:
+			var e := _dx(q["x"], k["x"])
+			if q["p"] != k["p"] and absf(_ecart(q["d"], k["d"])) < 6.0 and absf(e) < pres:
+				pres = absf(e)
+				cote = e
+	k["ep"] = EPAULE
+	k["ep_s"] = signf(cote)
+	k["ep_t"] = EPAULE_ATTENTE
+	if k["moi"]:
+		_ev["epaule"] = true
+
+
 static func palier(k: Dictionary) -> int:
 	var n := 0
 	for s in PALIERS:
@@ -687,39 +1023,39 @@ func _ramasser(k: Dictionary, prev: float) -> void:
 	var d: float = k["d"]
 	var x: float = k["x"]
 	for e in _elans:
-		if _crossed(prev, d, e["d"]) and absf(x - e["x"]) < 2.6 and k["h"] < 0.5:
+		if _crossed(prev, d, e["d"]) and absf(_dx(x, e["x"])) < 2.6 and k["h"] < 0.5:
 			k["elan"] = maxf(k["elan"], 1.0)
 			if k["moi"]:
 				_ev["turbo"] = 2
 	for e in _tremplins:
-		if _crossed(prev, d, e["d"]) and absf(x - e["x"]) < 5.0 and k["h"] < 0.5 and k["v"] > 14.0:
+		if _crossed(prev, d, e["d"]) and absf(_dx(x, e["x"])) < 5.0 and k["h"] < 0.5 and k["v"] > 14.0:
 			k["vh"] = 9.5
 			k["h"] = 1.0
 			k["der"] = 0.0
 			if k["moi"]:
 				_ev["saut"] = true
 	for e in _pieces:
-		if e["att"] <= 0.0 and _crossed(prev - 0.8, d + 0.8, e["d"]) and absf(x - e["x"]) < 1.7 and k["h"] < 1.8:
+		if e["att"] <= 0.0 and _crossed(prev - 0.8, d + 0.8, e["d"]) and absf(_dx(x, e["x"])) < 1.7 and k["h"] < 1.8:
 			e["att"] = 12.0
 			e["n"].visible = false
 			k["pieces"] = mini(k["pieces"] + 1, 10)
 			if k["moi"]:
 				_ev["piece"] = true
 	for e in _cadeaux:
-		if e["att"] <= 0.0 and _crossed(prev - 0.8, d + 0.8, e["d"]) and absf(x - e["x"]) < 2.1 and k["h"] < 2.5:
+		if e["att"] <= 0.0 and _crossed(prev - 0.8, d + 0.8, e["d"]) and absf(_dx(x, e["x"])) < 2.1 and k["h"] < 2.5:
 			e["att"] = 3.0
 			e["n"].visible = false
 			if k["obj"] == "" and k["com"] <= 0.0:
 				k["obj"] = _tirer(k["place"])
 				k["nb"] = {"fusees": 3, "ballons": 3, "boomerang": 2}.get(k["obj"], 1)
 				# En facile, les rivaux gardent plus longtemps leurs objets.
-				k["obj_t"] = 1.1 if k["moi"] else randf_range(2.0, 6.0) * (2.2 if diff == 0 else 1.0)
+				k["obj_t"] = 1.1 if k["moi"] else randf_range(2.0, 6.0) * (2.2 if diff == 0 else 1.0) * [1.5, 1.0, 0.45][regles["ferocite"]]
 				if k["moi"]:
 					_ev["cadeau"] = true
 
 
 func _tirer(place: int) -> String:
-	var c: Dictionary = CHANCES[0 if place <= 2 else (1 if place <= 5 else 2)]
+	var c: Dictionary = CHANCES_ARMES if mode == "bagarre" or regles["objets"] == 3 else CHANCES[0 if place <= 2 else (1 if place <= 5 else 2)]
 	var r := randi() % 100
 	for n in c:
 		r -= c[n]
@@ -796,7 +1132,7 @@ func _utiliser(k: Dictionary) -> void:
 		"meteore":
 			var c = null
 			for q in karts:
-				if q["p"] != k["p"] and q["fin"] <= 0.0 and (c == null or q["d"] > c["d"]):
+				if q["p"] != k["p"] and q["fin"] <= 0.0 and (c == null or (q["d"] > c["d"] if mode != "bagarre" else q["coeurs"] > c["coeurs"])):
 					c = q
 			if c != null:
 				var rond := Jouet.pose(self, _mesh["cible"], Jouet.mat_lueur(), false)
@@ -859,10 +1195,16 @@ func _aimanter(k: Dictionary, delta: float) -> void:
 				return
 
 
+## De combien q est devant k ; en bagarre les tours ne comptent pas, seulement la position.
+func _avance(q: Dictionary, k: Dictionary) -> float:
+	return fposmod(q["d"] - k["d"], length) if mode == "bagarre" else q["d"] - k["d"]
+
+
 func _devant(k: Dictionary) -> Variant:
 	var r = null
 	for q in karts:
-		if q["d"] > k["d"] + 1.0 and q["fin"] <= 0.0 and (r == null or q["d"] < r["d"]):
+		var e: float = _avance(q, k)
+		if q["p"] != k["p"] and e > 1.0 and q["fin"] <= 0.0 and (r == null or e < _avance(r, k)):
 			r = q
 	return r
 
@@ -887,8 +1229,14 @@ func _toucher(k: Dictionary, par: Variant, vrille := true) -> bool:
 		return false
 	if vrille:
 		k["vrille"] = 1.0
-		k["repit"] = 4.0
+		k["repit"] = 4.0 if mode != "bagarre" else 2.6
 		k["pieces"] = maxi(k["pieces"] - 3, 0)
+		if par != null and par["p"] != k["p"]:
+			par["touches"] += 1
+		if mode == "bagarre":
+			k["coeurs"] -= 1
+			for i in k["coeurs_n"].size():
+				k["coeurs_n"][i].visible = i < k["coeurs"]
 	if k["moi"]:
 		_ev["touche"] = par["nom"] if par != null and not par["moi"] else ""
 	elif par != null and par["moi"]:
@@ -915,7 +1263,7 @@ func _maj_objets(delta: float) -> void:
 		e["vie"] -= delta
 		var fini: bool = e["vie"] <= 0.0
 		for k in karts:
-			if not fini and not (k == e["de"] and e["vie"] > 43.5) and absf(wrapf(k["d"] - e["d"], -length / 2.0, length / 2.0)) < 1.9 and absf(k["x"] - e["x"]) < 1.9 and k["h"] < 0.8:
+			if not fini and not (k == e["de"] and e["vie"] > 43.5) and absf(wrapf(k["d"] - e["d"], -length / 2.0, length / 2.0)) < 1.9 and absf(_dx(k["x"], e["x"])) < 1.9 and k["h"] < 0.8:
 				_toucher(k, e["de"])
 				fini = true
 		if fini:
@@ -949,8 +1297,10 @@ func _maj_objets(delta: float) -> void:
 			e["d"] += 80.0 * delta
 			e["vx"] -= courbe(e["d"]) * 80.0 * 80.0 * delta * 0.6
 			e["x"] += e["vx"] * delta
-			if absf(e["x"]) > MUR:
-				e["x"] = signf(e["x"]) * MUR
+			if complet:
+				e["x"] = wrapf(e["x"], -PI * tube, PI * tube)
+			elif absf(e["x"]) > mur:
+				e["x"] = signf(e["x"]) * mur
 				e["vx"] = -signf(e["x"]) * minf(absf(e["vx"]) * 0.8, 40.0)
 		e["n"].transform = _sur(e["d"], e["x"], 1.0 + (absf(sin(bob * 9.0)) * 0.5 if e["type"] != "boomerang" else 0.3))
 		if e["type"] != "abeille":
@@ -959,7 +1309,7 @@ func _maj_objets(delta: float) -> void:
 		for k in karts:
 			if fini or (k == e["de"] and (e["type"] != "ballon" or e["vie"] > 6.0)) or (e["type"] == "abeille" and cible != null and k != cible):
 				continue
-			if absf(wrapf(k["d"] - e["d"], -length / 2.0, length / 2.0)) < 2.2 and absf(k["x"] - e["x"]) < 2.0 and k["h"] < 2.5:
+			if absf(wrapf(k["d"] - e["d"], -length / 2.0, length / 2.0)) < 2.2 and absf(_dx(k["x"], e["x"])) < 2.0 and k["h"] < 2.5:
 				_toucher(k, e["de"])
 				# Le boomerang traverse et continue ; les autres s'arrêtent là.
 				fini = e["type"] != "boomerang"
@@ -990,7 +1340,7 @@ func _maj_objets(delta: float) -> void:
 		e["roc"].transform = Transform3D(t.basis * Basis(Vector3(1, 0.4, 0).normalized(), bob * 7.0) * Basis.from_scale(Vector3.ONE * 2.2), t.origin + Vector3(26, 70, 18) * h)
 		if e["t"] <= 0.0:
 			for k in karts:
-				if absf(_ecart(k["d"], e["d"])) < 7.0 and absf(k["x"] - e["x"]) < 7.0:
+				if absf(_ecart(k["d"], e["d"])) < 7.0 and absf(_dx(k["x"], e["x"])) < 7.0:
 					_toucher(k, e["de"])
 			_ev["impact"] = t.origin
 			e["rond"].queue_free()
@@ -1006,6 +1356,18 @@ func _ia(k: Dictionary, delta: float) -> void:
 	var k2 := courbe(k["d"] + v * 0.9)
 	# La corde du virage à venir, sa ligne préférée en ligne droite.
 	var but: float = clampf(k2 * 240.0, -5.5, 5.5) + k["ligne"] * (1.0 - minf(absf(k2) * 40.0, 0.8)) + sin(k["tick"] * 0.5) * 0.8
+	var fer: int = regles["ferocite"]
+	if fer > 0 and k["ep_t"] <= 0.0 and phase != "vitrine" and time > 4.0:
+		# Les rivaux nerveux viennent au contact et donnent des coups d'épaule.
+		for q in karts:
+			if q["p"] == k["p"] or q["fin"] > 0.0:
+				continue
+			var ex := _dx(q["x"], k["x"])
+			if absf(_ecart(q["d"], k["d"])) < 2.6 and absf(ex) < 4.4 and randf() < delta * [0.0, 0.5, 2.6][fer]:
+				charger(k, ex)
+				break
+			if fer == 2 and absf(_ecart(q["d"], k["d"])) < 9.0 and absf(ex) < 8.0:
+				but = lerpf(but, q["x"], 0.55)
 	for e in _pieges:
 		var a := wrapf(e["d"] - k["d"], -length / 2.0, length / 2.0)
 		if a > 0.0 and a < 28.0 and absf(e["x"] - k["x"]) < 3.0:
@@ -1022,20 +1384,21 @@ func _ia(k: Dictionary, delta: float) -> void:
 			var a := wrapf(e["d"] - k["d"], -length / 2.0, length / 2.0)
 			if a > 4.0 and a < 40.0 and e["att"] <= 0.0 and absf(e["x"] - but) < 2.2:
 				but = e["x"]
-	but = clampf(but, -7.5, 7.5)
-	var cap := clampf((but - k["x"]) / 15.0, -0.5, 0.5)
+	if not complet:
+		but = clampf(but, -demi_route + 1.5, demi_route - 1.5)
+	var cap := clampf(_dx(but, k["x"]) / 15.0, -0.5, 0.5)
 	var man: float = PILOTES[k["p"]]["man"]
-	var voulu: float = k1 * v / clampf(1.0 - k["x"] * k1, 0.6, 1.5) + (cap - k["cap"]) * 3.2
+	var voulu: float = k1 * v / clampf(1.0 - _travers(k["x"]) * k1, 0.6, 1.5) + (cap - k["cap"]) * 3.2
 	var der: bool = k["der"] != 0.0
 	if der:
 		# En dérapage : on le tient tant que le virage dure, puis on relâche le mini-turbo.
 		var s: float = k["der"]
 		var b := clampf((voulu * s / man - 1.3) / 0.95, -1.0, 1.0) * s
-		_conduire(k, delta, b, k2 * s > 0.009 and voulu * s > 0.2, false)
+		_conduire(k, delta, b, k2 * s > 0.009 and voulu * s > 0.2, 0.0)
 	else:
 		var lance: bool = absf(k1) > 0.013 and absf(k2) > 0.012 and signf(k1) == signf(k2) and k["niv"] > 0.93 \
-			and v > 20.0 and k["h"] <= 0.0 and k["x"] * signf(k1) < 5.0 and absf(k["x"]) < ROUTE and k["cap"] * signf(k1) < 0.3
-		_conduire(k, delta, signf(k1) if lance else clampf(voulu / (VOLANT * man), -1.0, 1.0), lance, absf(voulu) > 2.1)
+			and v > 20.0 and k["h"] <= 0.0 and k["x"] * signf(k1) < 5.0 and absf(k["x"]) < demi_route and k["cap"] * signf(k1) < 0.3
+		_conduire(k, delta, signf(k1) if lance else clampf(voulu / (VOLANT * man), -1.0, 1.0), lance, 1.0 if absf(voulu) > 2.1 else 0.0)
 	if k["obj"] != "":
 		k["obj_t"] -= delta
 		if k["obj_t"] <= 0.0 and (not k["obj"] in ["fusee", "fusees"] or absf(k2) < 0.012) and (k["obj"] != "klaxon" or k["obj_t"] < -9.0 or _voisin(k)):
@@ -1055,7 +1418,7 @@ func _voisin(k: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ déroulement
 ## braq : volant ; derape, frein : boutons ; objet : vient d'appuyer.
-func avancer(delta: float, braq: float, derape: bool, frein: bool, objet: bool) -> Dictionary:
+func avancer(delta: float, braq: float, derape: bool, frein: float, objet: bool, gaz := 1.0, epaule := false) -> Dictionary:
 	_ev = {}
 	if phase == "countdown":
 		countdown -= delta
@@ -1090,33 +1453,45 @@ func avancer(delta: float, braq: float, derape: bool, frein: bool, objet: bool) 
 			if derape and not k["appui"] and k["h"] > 0.4 and k["figure"] <= 0.0 and k["der"] == 0.0:
 				k["figure"] = 2.0
 			k["appui"] = derape
-			_conduire(k, delta, braq, derape, frein)
+			if epaule:
+				charger(k, braq)
+			_conduire(k, delta, braq, derape, frein, gaz)
 		else:
 			var niv: float = k["niv"]
 			if not k["moi"]:
-				k["niv"] = niv * clampf(1.0 + (moi["d"] - k["d"]) / 1900.0, 0.92, 1.05)
+				if mode == "bagarre":
+					k["niv"] = niv * clampf(1.0 + _ecart(moi["d"], k["d"]) / 500.0, 0.78, 1.12)
+				else:
+					k["niv"] = niv * clampf(1.0 + (moi["d"] - k["d"]) / 1900.0, 0.92, 1.05)
 			_ia(k, delta)
 			k["niv"] = niv
 	_bousculer()
 	_maj_objets(delta)
 	_classer()
-	for k in karts:
-		if k["fin"] <= 0.0 and k["d"] >= TOURS * length:
-			_arrives += 1
-			k["fin"] = time
-			k["place"] = _arrives
-			if k["moi"]:
-				phase = "finished"
-				finish_time = time
-				place = _arrives
-				_ev["fin"] = _arrives
-	var tour := clampi(int(floorf(moi["d"] / length)) + 1, 1, TOURS)
-	if tour > lap_times.size() + 1 and phase == "race":
+	if mode == "bagarre" or mode == "elimination":
+		_arbitrer(delta)
+	else:
+		for k in karts:
+			if k["fin"] <= 0.0 and k["d"] >= ligne_arrivee():
+				_arrives += 1
+				k["fin"] = time
+				k["place"] = _arrives
+				if k["moi"]:
+					_finir(_arrives)
+	if mode == "chrono":
+		_suivre_fantome()
+	var tour := lap()
+	if sprint > 0.0:
+		if phase == "finished" and lap_times.is_empty():
+			lap_times.append(time)
+			best_lap = time
+	elif tour > lap_times.size() + 1 and phase == "race":
 		lap_times.append(time - lap_start)
 		best_lap = lap_times.min()
 		lap_start = time
-		_ev["tour"] = tour
-	elif phase == "finished" and lap_times.size() < TOURS:
+		if mode == "course" or mode == "chrono":
+			_ev["tour"] = tour
+	elif phase == "finished" and (mode == "course" or mode == "chrono") and lap_times.size() < tours:
 		lap_times.append(time - lap_start)
 		best_lap = lap_times.min()
 	dist = moi["d"]
@@ -1125,9 +1500,86 @@ func avancer(delta: float, braq: float, derape: bool, frein: bool, objet: bool) 
 	return _ev
 
 
+## Distance à parcourir pour finir.
+func ligne_arrivee() -> float:
+	return sprint if sprint > 0.0 else tours * length
+
+
+func _finir(p: int) -> void:
+	phase = "finished"
+	finish_time = time
+	place = p
+	moi["place"] = p
+	_ev["fin"] = p
+
+
+## Bagarre et élimination : fait sortir ceux qui ont perdu, jusqu'au dernier en piste.
+func _arbitrer(delta: float) -> void:
+	if phase == "finished":
+		return
+	if mode == "elimination":
+		var avant := elim_t
+		elim_t -= delta
+		if elim_t <= 5.0 and int(ceilf(avant)) != int(ceilf(elim_t)) and elim_t > 0.0:
+			_ev["alarme"] = moi["place"] == karts.size()
+		if elim_t <= 0.0 and karts.size() > 1:
+			elim_t = 15.0
+			for k in karts.duplicate():
+				if k["place"] == karts.size():
+					_sortir(k)
+					break
+	else:
+		for k in karts.duplicate():
+			if k["coeurs"] <= 0 and karts.size() > 1:
+				_sortir(k)
+	if not moi in karts:
+		_finir(karts.size() + 1)
+	elif karts.size() == 1:
+		_finir(1)
+
+
+func _sortir(k: Dictionary) -> void:
+	k["place"] = karts.size()
+	karts.erase(k)
+	sortis.append(k)
+	k["fum"].emitting = false
+	(k["n"] as Node3D).visible = false
+	for e in _tirs:
+		if e["cible"] != null and e["cible"]["p"] == k["p"]:
+			e["cible"] = null
+	for e in _meteores:
+		if e["c"]["p"] == k["p"]:
+			e["c"] = moi if k["p"] != moi["p"] else karts[0]
+	_ev["sortie"] = [k["nom"], k["moi"], (k["n"] as Node3D).global_position, karts.size()]
+
+
+## Un point tous les dixièmes de seconde : distance, travers, cap, hauteur.
+func _suivre_fantome() -> void:
+	if phase == "race" and trace_f.size() / 4 <= int(time * 10.0):
+		trace_f.append_array([moi["d"], moi["x"], moi["cap"] + moi["vis"], moi["h"]])
+	if _fant == null:
+		return
+	var i := int(time * 10.0)
+	if (i + 1) * 4 + 3 >= fantome.size():
+		_fant.visible = false
+		return
+	var f := time * 10.0 - i
+	var v := []
+	for j in 4:
+		v.append(lerpf(fantome[i * 4 + j], fantome[(i + 1) * 4 + j], f))
+	if complet and absf(fantome[i * 4 + 1] - fantome[(i + 1) * 4 + 1]) > tube:
+		v[1] = fantome[i * 4 + 1]
+	var t := _sur(v[0], v[1], v[3])
+	_fant.transform = Transform3D(t.basis * Basis(Vector3.UP, -v[2]), t.origin)
+	_fant.visible = absf(v[0] - moi["d"]) > 3.0
+
+
 func _classer() -> void:
 	var en_piste := karts.filter(func(k): return k["fin"] <= 0.0)
-	en_piste.sort_custom(func(a, b): return a["d"] > b["d"])
+	if mode == "bagarre":
+		en_piste.sort_custom(func(a, b): return a["coeurs"] * 100 + a["touches"] > b["coeurs"] * 100 + b["touches"])
+	else:
+		en_piste.sort_custom(func(a, b): return a["d"] > b["d"])
 	for i in en_piste.size():
 		en_piste[i]["place"] = _arrives + i + 1
 
@@ -1138,7 +1590,23 @@ func _bousculer() -> void:
 		for j in range(i + 1, karts.size()):
 			var b: Dictionary = karts[j]
 			var dd: float = wrapf(b["d"] - a["d"], -length / 2.0, length / 2.0)
-			var dx: float = b["x"] - a["x"]
+			var dx: float = _dx(b["x"], a["x"])
+			for w in [[a, b, 1.0], [b, a, -1.0]]:
+				var q: Dictionary = w[1]
+				if w[0]["ep"] > 0.0 and absf(dd) < 3.0 and absf(dx) < 2.6 and absf(a["h"] - b["h"]) < 1.4 and signf(dx * w[2]) == w[0]["ep_s"]:
+					w[0]["ep"] = 0.0
+					q["pous"] = w[0]["ep_s"] * 13.0
+					q["pous_de"] = w[0]
+					q["v"] *= 0.8
+					q["der"] = 0.0
+					if mode == "bagarre":
+						_toucher(q, w[0])
+					elif q["pieces"] > 0:
+						q["pieces"] -= 1
+						w[0]["pieces"] = mini(w[0]["pieces"] + 1, 10)
+					_ev.get_or_add("coups", []).append((q["n"] as Node3D).global_position)
+					if w[0]["moi"] or q["moi"]:
+						_ev["choc_ep"] = q["nom"] if w[0]["moi"] else ""
 			if absf(dd) < 2.7 and absf(dx) < 1.9 and absf(a["h"] - b["h"]) < 1.4:
 				if a["com"] > 0.0 or b["com"] > 0.0:
 					_toucher(b if a["com"] > 0.0 else a, a if a["com"] > 0.0 else b)
@@ -1184,7 +1652,7 @@ func _afficher(delta: float) -> void:
 		var m: Dictionary = k["m"]
 		var tr := sin(bob * 40.0 + k["tick"]) * 0.012 * float(k["v"] > 1.0)
 		m["corps"].position.y = tr
-		m["corps"].rotation.z = -k["braq"] * 0.05 * clampf(k["v"] / 30.0, 0.0, 1.0)
+		m["corps"].rotation.z = -k["ep_s"] * sin(k["ep"] / EPAULE * PI) * 0.5 - k["braq"] * 0.05 * clampf(k["v"] / 30.0, 0.0, 1.0)
 		m["pilote"].rotation.z = -k["braq"] * 0.2
 		m["volant"].rotation.y = -k["braq"] * 1.3
 		var feu: bool = k["elan"] > 0.0 or k["com"] > 0.0
@@ -1198,7 +1666,7 @@ func _afficher(delta: float) -> void:
 		k["bulle"].visible = (k["bul_t"] > 0.0 or k["com"] > 0.0) and not (k["moi"] and dedans)
 		var f: CPUParticles3D = k["fum"]
 		var pa := palier(k)
-		var herbe: bool = absf(k["x"]) > ROUTE and k["v"] > 8.0
+		var herbe: bool = absf(k["x"]) > demi_route and k["v"] > 8.0
 		f.emitting = (k["der"] != 0.0 or k["elan"] > 0.0 or herbe) and k["h"] < 0.4
 		f.color = Color(1.0, 0.8, 0.25) if k["elan"] > 0.0 else (def["sol"][1] if herbe else (ETINCELLES[pa - 1] if pa > 0 else Color(0.9, 0.9, 0.95)))
 
@@ -1228,7 +1696,7 @@ func _montrer_objet(k: Dictionary) -> void:
 
 
 func classement() -> Array:
-	var r := karts.duplicate()
+	var r := karts + sortis
 	r.sort_custom(func(a, b): return a["place"] < b["place"])
 	return r
 
@@ -1238,7 +1706,7 @@ func rank() -> int:
 
 
 func lap() -> int:
-	return clampi(int(floorf(moi["d"] / length)) + 1, 1, TOURS)
+	return clampi(int(floorf(moi["d"] / length)) + 1, 1, tours if mode == "course" or mode == "chrono" else 99)
 
 
 # ------------------------------------------------------------------ podium
