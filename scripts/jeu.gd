@@ -136,6 +136,7 @@ func _arguments() -> void:
 			"--skip": _cap_skip = float(v)
 			"--pilote": menus.kart_pilote = clampi(int(v), 0, Karts.PILOTES.size() - 1)
 			"--gfx": menus.graphics = clampi(int(v), 0, Menus.GFX.size() - 1)
+			"--vr-mode": menus.vr_mode = clampi(int(v), 0, Menus.VR_MODES.size() - 1)
 			"--dedans": menus.view_inside = true
 			"--dehors": menus.view_inside = false
 	if _cap_temps.is_empty():
