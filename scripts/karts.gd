@@ -783,15 +783,19 @@ func _grille(pilote: int) -> void:
 			"elan": 0.0, "force": 1.0, "vrille": 0.0, "colle": 0.0, "bul_t": 0.0, "com": 0.0, "pieces": 0, "obj": "", "obj_t": 0.0, "nb": 0, "fin": 0.0, "place": place + 1,
 			"braq": 0.0, "vis": 0.0, "ligne": randf_range(-1.0, 1.0) * (PI * tube * 0.6 if complet else demi_route / 3.0), "niv": 1.0, "tick": randf() * TAU, "appui": false, "figure": 0.0, "repit": 0.0,
 			"aim": 0.0, "vol_t": 0.0, "creme": 0.0, "petit": 0.0, "taille": 1.0, "porte": null, "porte_n": "", "orbite": [],
-			"ep": 0.0, "ep_s": 0.0, "ep_t": 0.0, "pous": 0.0, "pous_de": null, "coeurs": regles["coeurs"], "touches": 0, "coeurs_n": []}
+			"ep": 0.0, "ep_s": 0.0, "ep_t": 0.0, "pous": 0.0, "pous_de": null, "coeurs": regles["coeurs"], "touches": 0, "coeurs_n": [], "coeurs_p": null}
 		# Les meilleurs rivaux partent devant ; la difficulté choisie joue sur leur vitesse.
 		k["niv"] = 1.0 if k["moi"] else [0.88, 0.955, 1.0][diff] + 0.012 * (3 - place)
 		if mode == "bagarre":
 			if not k["moi"]:
 				var coeur := Jouet.forme([["boule", Vector3(-0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), Color("FF3B5C")], ["boule", Vector3(0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), Color("FF3B5C")], ["boite", Vector3(0, -0.02, 0), Vector3(0.3, 0.3, 0.2), Color("FF3B5C"), Vector3(0, 0, 45)]])
+				var support := Node3D.new()
+				support.top_level = true
+				n.add_child(support)
+				k["coeurs_p"] = support
 				for i in k["coeurs"]:
-					var c := Jouet.pose(n, coeur, Jouet.mat_lueur(), false)
-					c.position = Vector3((i - (k["coeurs"] - 1) / 2.0) * 0.62, 2.75, 0)
+					var c := Jouet.pose(support, coeur, Jouet.mat_lueur(), false)
+					c.position = Vector3((i - (k["coeurs"] - 1) / 2.0) * 0.62, 0, 0)
 					k["coeurs_n"].append(c)
 		karts.append(k)
 		if k["moi"]:
@@ -1634,6 +1638,20 @@ func _bousculer() -> void:
 					_ev["choc"] = true
 
 
+## Les cœurs font toujours face au joueur, et rapetissent de près pour ne pas boucher la vue.
+func _tourner_coeurs(support: Node3D, t: Transform3D) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var p := t.origin + t.basis.y * 2.75
+	var vers := cam.global_position - p
+	var loin := vers.length()
+	if loin < 0.5 or vers.cross(t.basis.y).length() < 0.05:
+		return
+	var b := Basis.looking_at(-vers, t.basis.y)
+	support.global_transform = Transform3D(b.scaled(Vector3.ONE * clampf(loin / 14.0, 0.2, 1.0)), p)
+
+
 func _afficher(delta: float) -> void:
 	if monde != null:
 		monde.maj(delta)
@@ -1649,6 +1667,8 @@ func _afficher(delta: float) -> void:
 		k["taille"] = lerpf(k["taille"], 0.5 if k["petit"] > 0.0 else 1.0, clampf(delta * 7.0, 0.0, 1.0))
 		n.transform = Transform3D(b * Basis.from_scale(Vector3.ONE * k["taille"]), t.origin)
 		_montrer_objet(k)
+		if k["coeurs_p"] != null:
+			_tourner_coeurs(k["coeurs_p"], t)
 		var m: Dictionary = k["m"]
 		var tr := sin(bob * 40.0 + k["tick"]) * 0.012 * float(k["v"] > 1.0)
 		m["corps"].position.y = tr

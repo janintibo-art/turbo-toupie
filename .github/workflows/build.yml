@@ -198,4 +198,4 @@ jobs:
           NOTES
           gh release delete dernier --yes --cleanup-tag || true
           gh release create dernier fichiers/pc/*.zip fichiers/quest/*.apk --target "$GITHUB_SHA" \
-            --title "Turbo Toupie 1.1 (compilation ${{ github.run_number }})" --notes-file notes.md
+            --title "Turbo Toupie 1.1.1 (compilation ${{ github.run_number }})" --notes-file notes.md
