@@ -1,21 +1,22 @@
 class_name KartPistes
 extends RefCounted
-## Les 18 circuits, rangés en quatre coupes, et les 2 arènes. Tout ce qui change d'un circuit à l'autre est ici :
+## Les 19 circuits, rangés en quatre coupes, et les 3 arènes. Tout ce qui change d'un circuit à l'autre est ici :
 ## pts = [x, z, hauteur] ; motif (kart_route) et style (kart_sol) = dessin de la route et du sol ;
 ## decor = [modèle, nombre, modèle lumineux] ; genres = petites choses au sol (« * » = ça brille) ;
 ## monument = [modèle, distance à la route, échelle, partie lumineuse] ; tournant = [modèle, position, tours] ;
 ## Circuits spéciaux : aerien = route suspendue ; tube = rayon du tuyau ou de la gouttière (complet = tout le tour) ;
 ## demi / mur = largeurs ; devers = penche les virages ; versant et arrivee (numéro du point) = descente ; ["boucle", rayon, décalage] = looping.
+## vivant = pièges, vague et pont qui s'écroule (voir kart_vivant.gd).
 ## volants = [modèle, nombre, bas, haut, rayon, allure] ; air = [couleur, sens, vitesse] ; betes = [modèle, nombre, allure].
 
 const COUPES := [
 	{"id": "kart_gp", "nom": "COUPE DES JOUETS", "pistes": [0, 1, 2, 3], "mot": "Plage, bonbons, volcan et lanternes : les quatre premiers circuits."},
 	{"id": "kart_gp2", "nom": "COUPE DES EXPLORATEURS", "pistes": [4, 5, 6, 7, 8], "mot": "De la ferme au fond de la mer, en passant par la glace, la jungle et le canyon."},
 	{"id": "kart_gp3", "nom": "COUPE DES RÊVES", "pistes": [9, 11, 10, 12, 13], "mot": "Fête foraine, chambre du géant, manoir hanté, lune et palais des nuages."},
-	{"id": "kart_gp4", "nom": "COUPE DE LA FOLIE", "pistes": [14, 16, 15, 17], "mot": "Une descente, du bobsleigh, un tuyau et un grand huit : rien n'y ressemble à une course normale."},
+	{"id": "kart_gp4", "nom": "COUPE DE LA FOLIE", "pistes": [14, 16, 20, 15, 17], "mot": "Une descente, du bobsleigh, un pont qui s'écroule, un tuyau et un grand huit : rien n'y ressemble à une course normale."},
 ]
 ## Circuits réservés à la bagarre.
-const ARENES := {"id": "kart_arenes", "nom": "COUPE DES ARÈNES", "pistes": [18, 19], "mot": "De petits anneaux où tout le monde se croise sans arrêt."}
+const ARENES := {"id": "kart_arenes", "nom": "COUPE DES ARÈNES", "pistes": [18, 19, 21], "mot": "De petits anneaux où tout le monde se croise sans arrêt."}
 const PISTES := [
 	{"id": "kart_plage", "name": "PLAGE DES TOBOGGANS", "stars": 1, "track": "kart", "eau": -1.6, "eau_c": [Color("1FB6D9"), Color("C8F7FF"), 0.0],
 		"desc": "Palmiers, parasols et châteaux de sable : de larges virages pour apprendre à déraper.",
@@ -24,6 +25,7 @@ const PISTES := [
 		"soleil": Color("FFF1D0"), "force": 1.25, "amb": Color("BFD8FF"), "decor": [["palmier", 90], ["parasol", 40], ["chateau", 9]],
 		"motif": 0, "style": 0, "roche": Color("D9A868"), "genres": ["touffe:9CBF5A", "coquillage", "etoile"], "arche": "arche_plage", "monument": ["phare", 48, 2.0],
 		"volants": [["montgolfiere", 5, 45, 75, 9, "derive"], ["mouette", 14, 16, 32, 26, "vol"]], "air": [Color(1, 1, 0.9, 0.5), 1, 1.0],
+		"vivant": [["vague", 0.62, 58.0]],
 		"pts": [[0, 0, 0], [0, -130, 0], [35, -215, 3], [125, -235, 7], [185, -165, 6], [140, -85, 3], [185, -10, 1], [275, -15, 4], [325, 75, 9], [255, 165, 6], [140, 150, 2], [55, 175, 0], [0, 110, 0]]},
 	{"id": "kart_bonbon", "name": "FORÊT DES SUCETTES", "stars": 2, "track": "kart_bonbon", "eau": -1.6, "eau_c": [Color("FF9CCB"), Color("FFF0F8"), 0.0],
 		"desc": "Sucettes géantes, cônes glacés et rivière de sirop : des épingles qui s'enchaînent.",
@@ -93,6 +95,7 @@ const PISTES := [
 		"motif": 8, "style": 8, "roche": Color("3F7A92"), "genres": ["touffe:2FBF8F", "etoile", "coquillage"], "arche": "arche_corail", "monument": ["galion", 52, 1.7],
 		"volants": [["poisson:FF9A3D", 26, 5, 26, 30, "nage"], ["poisson:4FD6FF", 26, 8, 34, 38, "nage"], ["meduse*", 22, 12, 36, 4, "derive"]], "air": [Color(0.85, 1.0, 1.0, 0.7), 1, 3.2],
 		"gravite": 17.0, "brume": [Color("1766A8"), 0.0042], "betes": ["crabe", 6, "marche"],
+		"vivant": [["vague", 0.3, 52.0], ["vague", 0.7, 52.0]],
 		"pts": [[0, 0, 0], [0, -140, 0], [-65, -215, 1], [-50, -305, 4], [45, -345, 7], [145, -310, 8], [165, -215, 6], [110, -140, 3], [115, -50, 0], [195, -5, 0], [285, -40, 3], [355, 20, 7], [330, 115, 10], [235, 145, 10], [140, 115, 6], [55, 170, 2], [-5, 105, 0]]},
 	{"id": "kart_foraine", "name": "FÊTE FORAINE", "stars": 2, "track": "kart_foire", "eau": -1.6, "eau_c": [Color("3B4FC0"), Color("FFD9F2"), 0.1],
 		"desc": "Chapiteaux, pop-corn et grande roue à la tombée de la nuit : des virages dans tous les sens et des ballons géants en liberté.",
@@ -102,6 +105,7 @@ const PISTES := [
 		"motif": 7, "style": 9, "roche": Color("7A5A8F"), "genres": ["touffe:7FC46A", "confetti", "fleur:FFD23F"], "arche": "arche_foraine", "monument": ["roue_pied", 50, 1.7],
 		"volants": [["montgolfiere", 5, 45, 75, 9, "derive"], ["lanterne_volante*", 20, 20, 60, 3, "derive"]], "air": [Color(1.0, 0.85, 0.4, 0.95), -1, 1.6],
 		"tournant": ["roue", [0, 15.6, 0], 0.22], "lueur": 0.5, "betes": ["balle", 6, "roule"],
+		"vivant": [["barre", 0.36, 4.5], ["barre", 0.66, -4.5]],
 		"pts": [[0, 0, 0], [0, -90, 0], [-50, -165, 1], [-25, -250, 2], [65, -265, 2], [115, -195, 0], [110, -105, 0], [180, -55, 2], [265, -75, 5], [320, -5, 6], [275, 75, 3], [185, 70, 0], [120, 120, 1], [110, 210, 5], [30, 245, 7], [-25, 180, 4], [0, 90, 1]]},
 	{"id": "kart_manoir", "name": "MANOIR DES CHUCHOTIS", "stars": 4, "track": "kart_manoir", "eau": -1.4, "eau_c": [Color("2F5A4A"), Color("9BFFB0"), 0.3],
 		"desc": "Citrouilles, grilles rouillées et fantômes farceurs : des montagnes russes dans la brume.",
@@ -111,6 +115,7 @@ const PISTES := [
 		"motif": 9, "style": 10, "roche": Color("4A3F66"), "genres": ["touffe:6F8F6A", "caillou:7A7896", "champignon*"], "arche": "porte_manoir", "monument": ["manoir", 50, 1.7, "manoir_feux"],
 		"volants": [["fantome", 12, 9, 28, 26, "nage"]], "air": [Color(0.7, 1.0, 0.75, 0.8), 1, 1.0],
 		"lueur": 0.5, "brume": [Color("5A4A8A"), 0.0028], "betes": ["fantome", 6, "flotte"],
+		"vivant": [["marteau", 0.4, 0.0], ["marteau", 0.75, 1.0]],
 		"pts": [[0, 0, 0], [0, -125, 1], [65, -180, 6], [95, -270, 10], [190, -290, 4], [235, -205, 0], [205, -110, 4], [265, -45, 10], [355, -75, 10], [400, 5, 3], [335, 85, 0], [235, 65, 2], [155, 120, 5], [60, 165, 3], [0, 95, 0]]},
 	{"id": "kart_geant", "name": "CHAMBRE DU GÉANT", "stars": 3, "track": "kart_geant", "eau": -2.4, "eau_c": [Color("A9713F"), Color("C98F55"), 0.0],
 		"desc": "Te voilà minuscule sur le tapis de jeu ! Crayons, dés, piles de livres, et trois demi-tours à la suite.",
@@ -120,6 +125,7 @@ const PISTES := [
 		"motif": 10, "style": 11, "roche": Color("C98F55"), "genres": ["bille_verre:FF5A5F", "bille_verre:4FB8FF", "confetti"], "arche": "arche_crayons", "monument": ["ourson", 48, 1.6],
 		"volants": [["avion_papier", 16, 14, 40, 34, "nage"]], "air": [Color(1, 1, 1, 0.6), -1, 0.8],
 		"relief": 15.0, "betes": ["toupie", 6, "tourne"],
+		"vivant": [["pistons", 0.35], ["pistons", 0.7]],
 		"pts": [[0, 0, 0], [0, -155, 0], [-16, -195, 1], [-55, -212, 2], [-140, -215, 4], [-225, -215, 5], [-257, -202, 6], [-270, -170, 8], [-257, -138, 9], [-225, -125, 9], [-180, -125, 8], [-135, -125, 7], [-103, -112, 6], [-90, -80, 4], [-103, -48, 3], [-135, -35, 2], [-180, -35, 1], [-225, -35, 0], [-257, -22, 0], [-270, 10, 0], [-257, 42, 0], [-225, 55, 1], [-140, 72, 2], [-108, 125, 3], [-135, 180, 3], [-120, 238, 3], [-50, 255, 2], [-4, 190, 1], [0, 90, 0]]},
 	{"id": "kart_lune", "name": "BASE LUNAIRE", "stars": 4, "track": "kart_lune", "eau": -30.0, "eau_c": [Color("151735"), Color("2A2D5A"), 0.1],
 		"desc": "Presque plus de pesanteur : chaque tremplin est un grand vol plané. Les robots explorateurs ne regardent pas la route.",
@@ -198,6 +204,26 @@ const PISTES := [
 		
 		"aerien": true, "arene": true, "tube": 34.0, "demi": 12.0, "mur": 15.5, "gravite": 20.0, "relief": 10.0, "sol_h": -6.0, "lueur": 0.5,
 		"pts": [[90, 0, 26], [60, -70, 28], [-20, -92, 30], [-85, -50, 28], [-85, 40, 26], [-20, 85, 24], [60, 70, 25]]},
+	{"id": "kart_pont", "name": "LE PONT DES PIRATES", "stars": 4, "track": "kart", "eau": -1.6, "eau_c": [Color("1FB6D9"), Color("C8F7FF"), 0.0],
+		"desc": "Un vieux pont de planches au-dessus de la mer. Au dernier tour, il s'écroule sous les roues : garde le bon côté !",
+		"sol": [Color("F5D58A"), Color("EBC271")], "route": Color("9A6B42"), "vib": [Color("FF5A5F"), Color.WHITE],
+		"ciel": {"haut": Color("1F8FF0"), "bas": Color("BDEBFF"), "nuage": Color.WHITE, "astre": Color("FFF3B0"), "etoiles": 0.0},
+		"soleil": Color("FFF1D0"), "force": 1.25, "amb": Color("BFD8FF"), "decor": [["palmier", 90], ["parasol", 40], ["chateau", 9]],
+		"motif": 9, "style": 0, "roche": Color("D9A868"), "genres": ["touffe:9CBF5A", "coquillage", "etoile"], "arche": "arche_plage", "monument": ["phare", 48, 2.0],
+		"volants": [["montgolfiere", 5, 45, 75, 9, "derive"], ["mouette", 14, 16, 32, 26, "vol"]], "air": [Color(1, 1, 0.9, 0.5), 1, 1.0],
+		"aerien": true, "devers": 9.0, "relief": 14.0, "sol_h": -10.0, "demi": 11.0, "mur": 11.0,
+		"vivant": [["trou", 0.09, 46.0, -11.8, 1.5, "dernier"], ["marteau", 0.3, 0.0], ["trou", 0.47, 34.0, -1.0, 11.8, "milieu"], ["marteau", 0.6, 1.6], ["trou", 0.8, 48.0, -11.8, 2.0, "dernier"]],
+		"pts": [[0, 0, 12], [0, -140, 13], [50, -225, 16], [150, -250, 18], [235, -190, 16], [245, -80, 13], [205, 10, 12], [265, 95, 14], [235, 195, 16], [125, 225, 15], [30, 185, 13], [-5, 95, 12]]},
+	{"id": "kart_usine", "name": "L'USINE À PIÈGES", "stars": 5, "track": "kart_volcan", "eau": 0.8, "eau_c": [Color("FF5A1F"), Color("FFD23F"), 1.3],
+		"desc": "Marteaux géants, barres qui tournent et pistons qui jaillissent du sol : ici, l'arène aussi veut te sortir.",
+		"sol": [Color("7A4B52"), Color("693F49")], "route": Color("4A4652"), "vib": [Color("FFB03A"), Color("3A2A34")],
+		"ciel": {"haut": Color("4A1B3D"), "bas": Color("FF8A4A"), "nuage": Color("7A3A4E"), "astre": Color("FFD98A"), "etoiles": 0.1},
+		"soleil": Color("FFC08A"), "force": 1.25, "amb": Color("E89A9A"), "decor": [["rocher", 80], ["cheminee", 16], ["engrenage", 26]],
+		"motif": 2, "style": 2, "roche": Color("4A2C38"), "genres": ["touffe:B5654A", "caillou:5A3B42", "cristal*"], "arche": "arche_volcan", "monument": ["volcan", 78, 2.6, "volcan_lave"], 
+		"volants": [["dirigeable", 3, 60, 80, 9, "derive"]], "air": [Color(1.0, 0.6, 0.15, 0.95), 1, 4.5],
+		"aerien": true, "arene": true, "tube": 46.0, "demi": 15.0, "mur": 19.0, "relief": 8.0, "sol_h": -4.0, "lueur": 0.5,
+		"vivant": [["marteau", 0.12, 0.0], ["pistons", 0.27], ["barre", 0.42, 0.0], ["marteau", 0.57, 1.6], ["pistons", 0.72], ["barre", 0.87, 0.0]],
+		"pts": [[92, 0, 6], [65, -51, 6], [0, -72, 6], [-65, -51, 6], [-92, -0, 6], [-65, 51, 6], [-0, 72, 6], [65, 51, 6]]},
 ]
 
 

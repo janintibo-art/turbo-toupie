@@ -60,7 +60,9 @@ jobs:
           b=$!
           timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai3 --courses=bagarre:18,elimination:15,chrono:14 &
           c=$!
-          wait $a && wait $b && wait $c
+          timeout 300 ~/godot-bin/godot --headless --fixed-fps 60 --script tools/essai.gd -- --capture=/tmp/essai4 --courses=libre:20,bagarre:21:1,bagarre:18:2 --joueurs=2 &
+          d=$!
+          wait $a && wait $b && wait $c && wait $d
 
       - name: Exporter la version PC (.exe)
         run: |
@@ -198,4 +200,4 @@ jobs:
           NOTES
           gh release delete dernier --yes --cleanup-tag || true
           gh release create dernier fichiers/pc/*.zip fichiers/quest/*.apk --target "$GITHUB_SHA" \
-            --title "Turbo Toupie 1.1.1 (compilation ${{ github.run_number }})" --notes-file notes.md
+            --title "Turbo Toupie 1.2 (compilation ${{ github.run_number }})" --notes-file notes.md

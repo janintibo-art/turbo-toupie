@@ -1,18 +1,18 @@
 class_name Karts
 extends Piste
 ## TURBO TOUPIE : de vraies courses de karts. On tourne le volant, on dérape pour gagner un mini-turbo,
-## on ramasse pièces et cadeaux, 8 pilotes, 20 circuits (kart_pistes.gd), en course libre ou en Grand Prix.
+## on ramasse pièces et cadeaux, 8 pilotes, 22 circuits (kart_pistes.gd), en course libre ou en Grand Prix.
 ## Chaque kart vit dans le repère de la route : d (avancée), x (travers), cap (angle), h (hauteur en saut).
 
 const PILOTES := [
-	{"nom": "PIXO", "genre": "renard", "c": Color("FF7A3D"), "c2": Color("FFF1DC"), "tete": Color("FF8E4A"), "vit": 1.0, "acc": 1.0, "man": 1.0, "mot": "équilibré"},
-	{"nom": "ZÉLIE", "genre": "lapin", "c": Color("FF6FB5"), "c2": Color("FFD3E8"), "tete": Color("FFF6FA"), "vit": 0.975, "acc": 1.25, "man": 1.08, "mot": "démarre en flèche"},
-	{"nom": "BOULON", "genre": "robot", "c": Color("3E8EF7"), "c2": Color("FFD23F"), "tete": Color("C9D6E8"), "vit": 1.025, "acc": 0.85, "man": 0.94, "mot": "très rapide, lent à relancer"},
-	{"nom": "GASPARD", "genre": "grenouille", "c": Color("2FBF71"), "c2": Color("1C7C4A"), "tete": Color("6EDC7E"), "vit": 0.985, "acc": 1.05, "man": 1.14, "mot": "roi du dérapage"},
-	{"nom": "TONNEAU", "genre": "ours", "c": Color("C0392B"), "c2": Color("F2D6B3"), "tete": Color("9A6236"), "vit": 1.03, "acc": 0.8, "man": 0.92, "mot": "lourd et puissant"},
-	{"nom": "PLUMETTE", "genre": "hibou", "c": Color("7B5BD6"), "c2": Color("D9C8FF"), "tete": Color("A58BEA"), "vit": 0.99, "acc": 1.1, "man": 1.06, "mot": "légère et précise"},
-	{"nom": "BRAISE", "genre": "dragon", "c": Color("1FA7A0"), "c2": Color("FFB03A"), "tete": Color("38C9B8"), "vit": 1.015, "acc": 0.92, "man": 0.98, "mot": "fonce tout droit"},
-	{"nom": "MINUIT", "genre": "chat", "c": Color("34365C"), "c2": Color("FFE066"), "tete": Color("4B4E80"), "vit": 1.0, "acc": 1.08, "man": 0.98, "mot": "malin"},
+	{"nom": "PIXO", "genre": "renard", "coup": "TOUPIE TURBO", "coup_mot": "Tourne comme une toupie : invincible, et tout ce qu'il touche valse.", "c": Color("FF7A3D"), "c2": Color("FFF1DC"), "tete": Color("FF8E4A"), "vit": 1.0, "acc": 1.0, "man": 1.0, "mot": "équilibré"},
+	{"nom": "ZÉLIE", "genre": "lapin", "coup": "SAUT GÉANT", "coup_mot": "Un bond énorme. À l'atterrissage, les voisins partent en toupie.", "c": Color("FF6FB5"), "c2": Color("FFD3E8"), "tete": Color("FFF6FA"), "vit": 0.975, "acc": 1.25, "man": 1.08, "mot": "démarre en flèche"},
+	{"nom": "BOULON", "genre": "robot", "coup": "BOUCLIER ÉLECTRIQUE", "coup_mot": "Six secondes sans rien craindre, et qui s'y frotte s'y pique.", "c": Color("3E8EF7"), "c2": Color("FFD23F"), "tete": Color("C9D6E8"), "vit": 1.025, "acc": 0.85, "man": 0.94, "mot": "très rapide, lent à relancer"},
+	{"nom": "GASPARD", "genre": "grenouille", "coup": "LANGUE COLLANTE", "coup_mot": "Attrape le kart de devant, lui vole son objet et se catapulte.", "c": Color("2FBF71"), "c2": Color("1C7C4A"), "tete": Color("6EDC7E"), "vit": 0.985, "acc": 1.05, "man": 1.14, "mot": "roi du dérapage"},
+	{"nom": "TONNEAU", "genre": "ours", "coup": "COLOSSE", "coup_mot": "Il double de taille et écrase tout sur son passage.", "c": Color("C0392B"), "c2": Color("F2D6B3"), "tete": Color("9A6236"), "vit": 1.03, "acc": 0.8, "man": 0.92, "mot": "lourd et puissant"},
+	{"nom": "PLUMETTE", "genre": "hibou", "coup": "ENVOL", "coup_mot": "Il plane au-dessus de la course, hors de portée.", "c": Color("7B5BD6"), "c2": Color("D9C8FF"), "tete": Color("A58BEA"), "vit": 0.99, "acc": 1.1, "man": 1.06, "mot": "légère et précise"},
+	{"nom": "BRAISE", "genre": "dragon", "coup": "SOUFFLE DE FEU", "coup_mot": "Trois secondes de flammes droit devant.", "c": Color("1FA7A0"), "c2": Color("FFB03A"), "tete": Color("38C9B8"), "vit": 1.015, "acc": 0.92, "man": 0.98, "mot": "fonce tout droit"},
+	{"nom": "MINUIT", "genre": "chat", "coup": "CHAT FANTÔME", "coup_mot": "Il traverse les autres sans les toucher et leur chipe leur objet.", "c": Color("34365C"), "c2": Color("FFE066"), "tete": Color("4B4E80"), "vit": 1.0, "acc": 1.08, "man": 0.98, "mot": "malin"},
 ]
 const PISTES := KartPistes.PISTES
 const OBJETS := {
@@ -48,6 +48,11 @@ const VITESSES := [0.8, 1.0, 1.22]
 ## Coup d'épaule : durée de la charge, attente avant la suivante.
 const EPAULE := 0.3
 const EPAULE_ATTENTE := 2.2
+## Coup spécial : durée selon le pilote. La jauge (0 à 100) monte avec le temps, les dérapages, les pièces et les coups réussis.
+const DUREES := {"renard": 2.6, "lapin": 2.5, "robot": 6.0, "grenouille": 0.5, "ours": 4.0, "hibou": 4.0, "dragon": 3.0, "chat": 5.0}
+const EQUIPES := [{"nom": "ROUGES", "c": Color("FF3B4E")}, {"nom": "BLEUS", "c": Color("2F8CFF")}]
+## Bagarre à la couronne : secondes à la garder pour gagner.
+const COURONNE := 30.0
 const PALIERS := [0.55, 1.15, 1.9]
 const ELANS := [0.7, 1.2, 1.9]
 ## Vitesse de rotation du volant sans déraper (radians par seconde).
@@ -56,6 +61,16 @@ const ETINCELLES := [Color(0.35, 0.75, 1.0), Color(1.0, 0.65, 0.15), Color(1.0, 
 
 var karts: Array = []
 var moi: Dictionary
+## Les karts conduits par des personnes sur cet appareil (moi est le premier).
+var joueurs: Array = []
+var vivant: KartVivant
+## Couronne : qui la porte (null = posée sur la route, à couronne_d / couronne_x).
+var porteur = null
+var couronne_d := 0.0
+var couronne_x := 0.0
+var _couronne: Node3D
+## Bagarre en équipes : numéro de l'équipe gagnante.
+var gagnants := -1
 var bob := 0.0
 var auto := false
 ## Vue intérieure : on ne dessine pas la bulle autour de sa propre tête.
@@ -108,7 +123,7 @@ func preparer(p_index: int, p_diff: int, pilote: int, p_manche: int, p_regles :=
 	diff = p_diff
 	manche = p_manche
 	def = PISTES[index]
-	regles = {"mode": "course", "tours": 3, "rivaux": 7, "vitesse": 1, "objets": 1, "ferocite": 1, "miroir": false, "coeurs": 4}
+	regles = {"mode": "course", "tours": 3, "rivaux": 7, "vitesse": 1, "objets": 1, "ferocite": 1, "miroir": false, "coeurs": 4, "style": 0, "pouvoirs": true, "humains": []}
 	regles.merge(p_regles, true)
 	mode = regles["mode"]
 	tours = regles["tours"]
@@ -127,7 +142,12 @@ func preparer(p_index: int, p_diff: int, pilote: int, p_manche: int, p_regles :=
 	_objets()
 	_places_tribunes()
 	_decor()
-	_grille(pilote)
+	if regles["humains"].is_empty():
+		regles["humains"] = [{"p": pilote, "look": {}}]
+	_grille()
+	vivant = KartVivant.new()
+	add_child(vivant)
+	vivant.construire(self)
 	monde = KartMonde.new()
 	add_child(monde)
 	var detail: float = [0.4, 0.75, 1.0, 1.3][clampi(game.menus.graphics, 0, 3)] if game != null else 1.0
@@ -136,7 +156,7 @@ func preparer(p_index: int, p_diff: int, pilote: int, p_manche: int, p_regles :=
 	if fantome.size() >= 8:
 		_fant = Node3D.new()
 		add_child(_fant)
-		Jouet.kart(_fant, PILOTES[pilote], pilote + 1)
+		Jouet.kart(_fant, PILOTES[pilote], pilote + 1, regles["humains"][0]["look"])
 		for g in _fant.find_children("*", "GeometryInstance3D", true, false):
 			g.transparency = 0.6
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -344,6 +364,7 @@ func _route() -> void:
 	var c: Array = def["vib"]
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/kart_route.gdshader")
+	_mat_route = m
 	m.set_shader_parameter("route", def["route"])
 	m.set_shader_parameter("vib_a", c[0])
 	m.set_shader_parameter("vib_b", c[1])
@@ -390,6 +411,7 @@ func _route() -> void:
 	Jouet.pose(self, am, m, false)
 
 
+var _mat_route: ShaderMaterial
 var _g0 := Vector2.ZERO
 var _gn := Vector2i.ZERO
 var _gh := PackedFloat32Array()
@@ -740,17 +762,22 @@ func _poser(mesh: Mesh, d: float, x: float, h: float) -> Dictionary:
 
 
 # ------------------------------------------------------------------ karts
-func _grille(pilote: int) -> void:
-	var ordre := range(PILOTES.size())
-	ordre.erase(pilote)
-	ordre.shuffle()
-	ordre.resize(clampi(0 if mode == "chrono" else regles["rivaux"], 0, 7))
-	ordre.append(pilote)
+func _grille() -> void:
+	var humains: Array = regles["humains"]
+	var pris := humains.map(func(h): return h["p"])
+	var ordre: Array = regles.get("ordre", [])
+	if ordre.is_empty():
+		ordre = range(PILOTES.size()).filter(func(i): return not i in pris)
+		ordre.shuffle()
+		ordre.resize(clampi(0 if mode == "chrono" else regles["rivaux"], 0, PILOTES.size() - pris.size()))
+		ordre.append_array(pris)
 	for place in ordre.size():
+		var h: Dictionary = humains[pris.find(ordre[place])] if ordre[place] in pris else {}
+		var ici: bool = not h.is_empty() and h.get("ici", true)
 		var p: Dictionary = PILOTES[ordre[place]]
 		var n := Node3D.new()
 		add_child(n)
-		var m := Jouet.kart(n, p, ordre[place] + 1)
+		var m := Jouet.kart(n, p, ordre[place] + 1, h.get("look", {}))
 		if game != null and not game.ciel._sun.shadow_enabled:
 			# Sans ombres (téléphone, graphismes BAS) : un simple rond sombre pose le kart au sol.
 			var rond := CylinderMesh.new()
@@ -778,17 +805,24 @@ func _grille(pilote: int) -> void:
 		bulle.material_override = bm
 		bulle.visible = false
 		n.add_child(bulle)
-		var k := {"p": ordre[place], "nom": p["nom"], "n": n, "m": m, "fum": fum, "bulle": bulle, "moi": ordre[place] == pilote,
+		var k := {"p": ordre[place], "nom": p["nom"], "n": n, "m": m, "fum": fum, "bulle": bulle, "moi": ici, "humain": not h.is_empty(), "id": h.get("id", 0), "joueur": 0, "look": h.get("look", {}), "ev": {},
 			"d": -6.0 - place * 5.0, "x": -4.0 if place % 2 == 0 else 4.0, "cap": 0.0, "h": 0.0, "vh": 0.0, "v": 0.0, "der": 0.0, "charge": 0.0,
 			"elan": 0.0, "force": 1.0, "vrille": 0.0, "colle": 0.0, "bul_t": 0.0, "com": 0.0, "pieces": 0, "obj": "", "obj_t": 0.0, "nb": 0, "fin": 0.0, "place": place + 1,
 			"braq": 0.0, "vis": 0.0, "ligne": randf_range(-1.0, 1.0) * (PI * tube * 0.6 if complet else demi_route / 3.0), "niv": 1.0, "tick": randf() * TAU, "appui": false, "figure": 0.0, "repit": 0.0,
 			"aim": 0.0, "vol_t": 0.0, "creme": 0.0, "petit": 0.0, "taille": 1.0, "porte": null, "porte_n": "", "orbite": [],
-			"ep": 0.0, "ep_s": 0.0, "ep_t": 0.0, "pous": 0.0, "pous_de": null, "coeurs": regles["coeurs"], "touches": 0, "coeurs_n": [], "coeurs_p": null}
+			"ep": 0.0, "ep_s": 0.0, "ep_t": 0.0, "pous": 0.0, "pous_de": null, "coeurs": regles["coeurs"], "touches": 0, "coeurs_n": [], "coeurs_p": null,
+			"jauge": 0.0, "pouv": 0.0, "saut_g": false, "aura": null, "chute": 0.0, "vol": null, "butin": 0, "equipe": -1, "or": 0.0, "genre": p["genre"], "force_d": 1.0}
 		# Les meilleurs rivaux partent devant ; la difficulté choisie joue sur leur vitesse.
-		k["niv"] = 1.0 if k["moi"] else [0.88, 0.955, 1.0][diff] + 0.012 * (3 - place)
+		k["niv"] = 1.0 if k["humain"] else [0.88, 0.955, 1.0][diff] + 0.012 * (3 - place)
 		if mode == "bagarre":
-			if not k["moi"]:
-				var coeur := Jouet.forme([["boule", Vector3(-0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), Color("FF3B5C")], ["boule", Vector3(0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), Color("FF3B5C")], ["boite", Vector3(0, -0.02, 0), Vector3(0.3, 0.3, 0.2), Color("FF3B5C"), Vector3(0, 0, 45)]])
+			if regles["style"] == 1:
+				k["equipe"] = place % 2
+				var c: Color = EQUIPES[k["equipe"]]["c"]
+				var rond := Jouet.pose(n, Jouet.forme([["anneau", Vector3.ZERO, Vector3(3.6, 0.5, 3.6), c]]), Jouet.mat_lueur(), false)
+				rond.position.y = 0.06
+			if not k["moi"] and regles["style"] != 2:
+				var rouge: Color = EQUIPES[k["equipe"]]["c"] if k["equipe"] >= 0 else Color("FF3B5C")
+				var coeur := Jouet.forme([["boule", Vector3(-0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), rouge], ["boule", Vector3(0.13, 0.1, 0), Vector3(0.34, 0.34, 0.24), rouge], ["boite", Vector3(0, -0.02, 0), Vector3(0.3, 0.3, 0.2), rouge, Vector3(0, 0, 45)]])
 				var support := Node3D.new()
 				support.top_level = true
 				n.add_child(support)
@@ -799,8 +833,17 @@ func _grille(pilote: int) -> void:
 					k["coeurs_n"].append(c)
 		karts.append(k)
 		if k["moi"]:
-			moi = k
+			joueurs.append(k)
+	joueurs.sort_custom(func(a, b): return pris.find(a["p"]) < pris.find(b["p"]))
+	for i in joueurs.size():
+		joueurs[i]["joueur"] = i
+	moi = joueurs[0]
 	dist = moi["d"]
+	if mode == "bagarre" and regles["style"] == 2:
+		_couronne = Node3D.new()
+		add_child(_couronne)
+		Jouet.pose(_couronne, KartVivant.modele("couronne"), Jouet.mat_lueur(), false)
+		couronne_d = length * 0.12
 
 
 func _fumee() -> CPUParticles3D:
@@ -846,7 +889,14 @@ func _fumee() -> CPUParticles3D:
 ## Un pas de conduite. braq : -1 à 1 (droite), derape : bouton tenu, frein et gaz : 0 à 1.
 func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: float, gaz := 1.0) -> void:
 	var p: Dictionary = PILOTES[k["p"]]
+	if k["chute"] > 0.0:
+		vivant.tomber(k, delta)
+		return
+	if k["vol"] != null:
+		vivant.voler(k, delta)
+		return
 	var kk := courbe(k["d"])
+	var genre: String = p["genre"] if k["pouv"] > 0.0 else ""
 	k["elan"] = maxf(0.0, k["elan"] - delta)
 	k["colle"] = maxf(0.0, k["colle"] - delta)
 	k["bul_t"] = maxf(0.0, k["bul_t"] - delta)
@@ -854,7 +904,7 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: fl
 	k["repit"] = maxf(0.0, k["repit"] - delta)
 	k["creme"] = maxf(0.0, k["creme"] - delta)
 	if k["petit"] > 0.0 and k["petit"] <= delta and k["moi"]:
-		_ev["grandit"] = true
+		k["ev"]["grandit"] = true
 	k["petit"] = maxf(0.0, k["petit"] - delta)
 	k["aim"] = maxf(0.0, k["aim"] - delta)
 	if k["aim"] > 0.0:
@@ -876,7 +926,7 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: fl
 	if k["der"] == 0.0:
 		# Braquer à fond sans déraper fait perdre un peu de vitesse.
 		vm *= 1.0 - 0.09 * absf(k["braq"])
-	var humain: bool = k["moi"] and not auto and phase == "race"
+	var humain: bool = k["moi"] and not auto and k["fin"] <= 0.0 and phase != "vitrine"
 	if not humain:
 		vm *= 1.0 - 0.65 * frein
 	if def.has("pente"):
@@ -891,6 +941,15 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: fl
 	if k["aim"] > 0.0 and _devant(k) != null:
 		vm *= 1.07
 	var acc: float = 19.0 * p["acc"]
+	if porteur != null and porteur["p"] == k["p"]:
+		vm *= 0.93  # Une couronne, c'est lourd.
+	if genre != "":
+		vm *= {"renard": 1.22, "ours": 1.18, "hibou": 1.14, "dragon": 1.08, "chat": 1.1}.get(genre, 1.0)
+		acc = maxf(acc, 32.0)
+		if genre == "hibou" and k["vrille"] <= 0.0:
+			# Il plane : ni saut ni chute tant que ça dure.
+			k["h"] = lerpf(maxf(k["h"], 0.02), 3.3, clampf(delta * 4.0, 0.0, 1.0))
+			k["vh"] = 0.01
 	if k["elan"] > 0.0:
 		vm *= 1.32
 		acc = 60.0
@@ -927,13 +986,14 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: fl
 		k["vh"] = 2.6
 		k["h"] = 0.01
 		if k["moi"]:
-			_ev["derape"] = true
+			k["ev"]["derape"] = true
 	elif k["der"] != 0.0 and (not derape or v < 15.0 or herbe):
 		var n := palier(k)
 		if n > 0 and not herbe:
 			k["elan"] = ELANS[n - 1]
+			_remplir(k, 5.0 * n)
 			if k["moi"]:
-				_ev["turbo"] = n
+				k["ev"]["turbo"] = n
 		k["der"] = 0.0
 		k["charge"] = 0.0
 	var taux: float = braq * (VOLANT * p["man"]) * clampf(v / 14.0, -1.0, 1.0)
@@ -944,8 +1004,8 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: fl
 			var avant := palier(k)
 			k["charge"] += delta * (1.3 if _glace else 1.0) * (0.75 + 0.75 * maxf(braq * s, 0.0))
 			if k["moi"] and palier(k) > avant:
-				_ev["palier"] = palier(k)
-	if not sol:
+				k["ev"]["palier"] = palier(k)
+	if not sol and genre != "hibou":
 		taux *= 0.45
 	var dd: float = v * cos(k["cap"]) / maxf(1.0 - _travers(k["x"]) * kk, 0.35) * delta
 	k["cap"] = clampf(k["cap"] + taux * delta - kk * dd, -1.1, 1.1)
@@ -976,24 +1036,34 @@ func _conduire(k: Dictionary, delta: float, braq: float, derape: bool, frein: fl
 			k["cap"] = -signf(k["x"]) * 0.18
 			k["der"] = 0.0
 			if k["moi"]:
-				_ev["mur"] = true
+				k["ev"]["mur"] = true
 	var prev: float = k["d"]
 	k["d"] += dd
 	# Sauts.
 	if k["h"] > 0.0 or k["vh"] > 0.0:
-		k["vh"] -= _pesanteur * delta
+		if genre != "hibou":
+			k["vh"] -= _pesanteur * delta
 		k["h"] += k["vh"] * delta
 		if k["h"] <= 0.0:
 			if k["moi"] and k["vh"] < -5.0:
-				_ev["pose"] = true
+				k["ev"]["pose"] = true
 			k["h"] = 0.0
 			k["vh"] = 0.0
+			if k["saut_g"]:
+				k["saut_g"] = false
+				k["pouv"] = 0.0
+				_ondes.append(_onde(k))
+				_ev["impact_saut"] = (k["n"] as Node3D).global_position
+				for q in karts.duplicate():
+					if q["p"] != k["p"] and absf(_ecart(q["d"], k["d"])) < 13.0 and q["h"] < 2.5:
+						_toucher(q, k)
 			if k["figure"] > 0.0:
 				k["figure"] = 0.0
 				k["elan"] = maxf(k["elan"], 0.8)
 				if k["moi"]:
-					_ev["figure"] = true
+					k["ev"]["figure"] = true
 	_ramasser(k, prev)
+	vivant.passer(k, prev)
 
 
 ## Donne un coup d'épaule du côté demandé ; sans côté, vers le voisin le plus proche.
@@ -1012,7 +1082,7 @@ func charger(k: Dictionary, cote: float) -> void:
 	k["ep_s"] = signf(cote)
 	k["ep_t"] = EPAULE_ATTENTE
 	if k["moi"]:
-		_ev["epaule"] = true
+		k["ev"]["epaule"] = true
 
 
 static func palier(k: Dictionary) -> int:
@@ -1030,21 +1100,23 @@ func _ramasser(k: Dictionary, prev: float) -> void:
 		if _crossed(prev, d, e["d"]) and absf(_dx(x, e["x"])) < 2.6 and k["h"] < 0.5:
 			k["elan"] = maxf(k["elan"], 1.0)
 			if k["moi"]:
-				_ev["turbo"] = 2
+				k["ev"]["turbo"] = 2
 	for e in _tremplins:
 		if _crossed(prev, d, e["d"]) and absf(_dx(x, e["x"])) < 5.0 and k["h"] < 0.5 and k["v"] > 14.0:
 			k["vh"] = 9.5
 			k["h"] = 1.0
 			k["der"] = 0.0
 			if k["moi"]:
-				_ev["saut"] = true
+				k["ev"]["saut"] = true
 	for e in _pieces:
 		if e["att"] <= 0.0 and _crossed(prev - 0.8, d + 0.8, e["d"]) and absf(_dx(x, e["x"])) < 1.7 and k["h"] < 1.8:
 			e["att"] = 12.0
 			e["n"].visible = false
 			k["pieces"] = mini(k["pieces"] + 1, 10)
+			k["butin"] += 1
+			_remplir(k, 2.0)
 			if k["moi"]:
-				_ev["piece"] = true
+				k["ev"]["piece"] = true
 	for e in _cadeaux:
 		if e["att"] <= 0.0 and _crossed(prev - 0.8, d + 0.8, e["d"]) and absf(_dx(x, e["x"])) < 2.1 and k["h"] < 2.5:
 			e["att"] = 3.0
@@ -1055,7 +1127,7 @@ func _ramasser(k: Dictionary, prev: float) -> void:
 				# En facile, les rivaux gardent plus longtemps leurs objets.
 				k["obj_t"] = 1.1 if k["moi"] else randf_range(2.0, 6.0) * (2.2 if diff == 0 else 1.0) * [1.5, 1.0, 0.45][regles["ferocite"]]
 				if k["moi"]:
-					_ev["cadeau"] = true
+					k["ev"]["cadeau"] = true
 
 
 func _tirer(place: int) -> String:
@@ -1075,7 +1147,7 @@ func _utiliser(k: Dictionary) -> void:
 	if k["nb"] <= 0:
 		k["obj"] = ""
 	if k["moi"]:
-		_ev["use"] = o
+		k["ev"]["use"] = o
 	elif absf(_ecart(k["d"], dist)) < 75.0:
 		_ev.get_or_add("autres", []).append([o, (k["n"] as Node3D).global_position])
 	match o:
@@ -1113,13 +1185,13 @@ func _utiliser(k: Dictionary) -> void:
 					e.position = Vector3(0, 0.98, -0.42)
 					get_tree().create_timer(5.0, false).timeout.connect(e.queue_free)
 					if q["moi"]:
-						_ev["creme"] = k["nom"]
+						q["ev"]["creme"] = k["nom"]
 		"retrecisseur":
 			for q in karts:
 				if q["d"] > k["d"] and _toucher(q, k, false):
 					q["petit"] = 6.0
 					if q["moi"]:
-						_ev["retreci"] = k["nom"]
+						q["ev"]["retreci"] = k["nom"]
 			_ev["rayon"] = true
 		"klaxon":
 			_ondes.append(_onde(k))
@@ -1143,7 +1215,7 @@ func _utiliser(k: Dictionary) -> void:
 				var roc := Jouet.pose(self, _mesh["meteore"], null, false)
 				_meteores.append({"de": k, "c": c, "t": 3.2, "d": c["d"], "x": c["x"], "rond": rond, "roc": roc})
 				if c["moi"]:
-					_ev["alerte"] = k["nom"]
+					c["ev"]["alerte"] = k["nom"]
 		"nuage":
 			for q in karts:
 				if q["d"] > k["d"] and _toucher(q, k, false):
@@ -1155,6 +1227,107 @@ func _utiliser(k: Dictionary) -> void:
 						e.scale = Vector3.ONE * 0.5
 					get_tree().create_timer(3.5, false).timeout.connect(e.queue_free)
 			_ev["nuage"] = k["nom"]
+
+
+# ------------------------------------------------------------------ coups spéciaux
+func _remplir(k: Dictionary, n: float) -> void:
+	if regles["pouvoirs"] and mode != "chrono" and k["pouv"] <= 0.0:
+		k["jauge"] = minf(k["jauge"] + n, 100.0)
+
+
+func coup_special(k: Dictionary) -> void:
+	if k["jauge"] < 100.0 or k["vrille"] > 0.0 or k["chute"] > 0.0 or k["vol"] != null or k["fin"] > 0.0:
+		return
+	k["jauge"] = 0.0
+	k["pouv"] = DUREES[k["genre"]]
+	_ev.get_or_add("speciaux", []).append([k["p"], (k["n"] as Node3D).global_position])
+	if k["moi"]:
+		k["ev"]["special"] = true
+	match k["genre"]:
+		"lapin":
+			k["vh"] = 17.5
+			k["h"] = 0.05
+			k["der"] = 0.0
+			k["saut_g"] = true
+			k["elan"] = maxf(k["elan"], 1.3)
+		"grenouille":
+			var c = _devant(k)
+			k["elan"] = 1.8
+			if c != null and absf(_avance(c, k)) < 80.0 and c["chute"] <= 0.0 and c["vol"] == null:
+				vivant.langue(k, c)
+				c["v"] *= 0.55
+				_voler_objet(k, c)
+				if mode == "bagarre":
+					_toucher(c, k)
+				elif c["moi"]:
+					c["ev"]["vole"] = k["nom"]
+
+
+func _voler_objet(k: Dictionary, q: Dictionary) -> void:
+	if k["obj"] == "" and q["obj"] != "":
+		k["obj"] = q["obj"]
+		k["nb"] = q["nb"]
+		k["obj_t"] = 0.0 if k["moi"] else 1.0
+		q["obj"] = ""
+		if q["moi"]:
+			q["ev"]["vole"] = k["nom"]
+
+
+func _maj_pouvoirs(delta: float) -> void:
+	for k in karts.duplicate():
+		if k["pouv"] <= 0.0:
+			var vite: float = 1.0 if k["humain"] else [0.45, 0.75, 1.1][regles["ferocite"]]
+			_remplir(k, delta * 2.1 * vite * (1.0 + 0.05 * k["place"]))
+			continue
+		k["pouv"] = maxf(0.0, k["pouv"] - delta)
+		var g: String = k["genre"]
+		if k["pouv"] <= 0.0 and g == "hibou":
+			k["vh"] = 0.0
+		for q in karts.duplicate():
+			if q["p"] == k["p"]:
+				continue
+			var dd := _ecart(q["d"], k["d"])
+			var dx := _dx(q["x"], k["x"])
+			var pres: bool = absf(dd) < 3.2 and absf(dx) < (3.4 if g == "ours" else 2.5) and absf(q["h"] - k["h"]) < 2.0
+			if pres and g in ["renard", "ours", "robot"]:
+				_toucher(q, k)
+			elif pres and g == "chat":
+				_voler_objet(k, q)
+			elif g == "dragon" and dd > 1.0 and dd < 19.0 and absf(dx) < 1.8 + dd * 0.12 and q["h"] < 3.0:
+				_toucher(q, k)
+
+
+# ------------------------------------------------------------------ couronne
+func _perdre_couronne(par: Variant) -> void:
+	var k: Dictionary = porteur
+	porteur = null
+	couronne_d = k["d"] + 6.0
+	couronne_x = clampf(k["x"], -demi_route + 2.0, demi_route - 2.0)
+	if par != null and par["p"] != k["p"] and par in karts and absf(_ecart(par["d"], k["d"])) < 30.0:
+		_prendre_couronne(par)
+
+
+func _prendre_couronne(k: Dictionary) -> void:
+	porteur = k
+	k["repit"] = maxf(k["repit"], 1.5)
+	_ev["couronne"] = [k["nom"], k["moi"]]
+
+
+func _maj_couronne(delta: float) -> void:
+	if _couronne == null:
+		return
+	if porteur != null:
+		if phase == "race":
+			porteur["or"] += delta
+		var n: Node3D = porteur["n"]
+		_couronne.global_transform = Transform3D(n.global_basis.orthonormalized() * Basis(Vector3.UP, bob * 2.0), n.global_position + n.global_basis.y * (2.5 if not (porteur["moi"] and dedans) else 3.4))
+		return
+	_couronne.transform = _sur(couronne_d, couronne_x, 1.0 + 0.25 * sin(bob * 3.0))
+	_couronne.basis = _couronne.basis * Basis(Vector3.UP, bob * 2.0) * Basis.from_scale(Vector3.ONE * 1.6)
+	for k in karts:
+		if absf(_ecart(k["d"], couronne_d)) < 2.4 and absf(_dx(k["x"], couronne_x)) < 2.4 and k["vrille"] <= 0.0:
+			_prendre_couronne(k)
+			return
 
 
 func _ecart(a: float, b: float) -> float:
@@ -1185,17 +1358,21 @@ func _aimanter(k: Dictionary, delta: float) -> void:
 			e["att"] = 12.0
 			e["n"].visible = false
 			k["pieces"] = mini(k["pieces"] + 1, 10)
+			k["butin"] += 1
+			_remplir(k, 2.0)
 			if k["moi"]:
-				_ev["piece"] = true
+				k["ev"]["piece"] = true
 	k["vol_t"] -= delta
 	if k["vol_t"] <= 0.0:
 		for q in karts:
 			if q["p"] != k["p"] and q["pieces"] > 0 and absf(_ecart(q["d"], k["d"])) < 13.0:
 				q["pieces"] -= 1
 				k["pieces"] = mini(k["pieces"] + 1, 10)
+				k["butin"] += 1
+				_remplir(k, 2.0)
 				k["vol_t"] = 0.5
 				if k["moi"]:
-					_ev["piece"] = true
+					k["ev"]["piece"] = true
 				return
 
 
@@ -1206,21 +1383,27 @@ func _avance(q: Dictionary, k: Dictionary) -> float:
 
 func _devant(k: Dictionary) -> Variant:
 	var r = null
+	if porteur != null and porteur["p"] != k["p"]:
+		return porteur
 	for q in karts:
 		var e: float = _avance(q, k)
-		if q["p"] != k["p"] and e > 1.0 and q["fin"] <= 0.0 and (r == null or e < _avance(r, k)):
+		if q["p"] != k["p"] and (k["equipe"] < 0 or q["equipe"] != k["equipe"]) and e > 1.0 and q["fin"] <= 0.0 and (r == null or e < _avance(r, k)):
 			r = q
 	return r
 
 
 ## Un kart est touché ; rend faux s'il est protégé. vrille = il part en toupie et perd des pièces.
 func _toucher(k: Dictionary, par: Variant, vrille := true) -> bool:
-	if k["com"] > 0.0 or k["fin"] > 0.0 or (vrille and k["repit"] > 0.0):
+	if k["com"] > 0.0 or k["fin"] > 0.0 or (vrille and k["repit"] > 0.0) or k["chute"] > 0.0 or k["vol"] != null:
+		return false
+	if k["pouv"] > 0.0 and k["genre"] in ["renard", "robot", "ours", "chat", "hibou"]:
+		return false
+	if par != null and k["equipe"] >= 0 and par["equipe"] == k["equipe"] and par["p"] != k["p"]:
 		return false
 	if k["bul_t"] > 0.0:
 		k["bul_t"] = 0.0
 		if k["moi"]:
-			_ev["pare"] = true
+			k["ev"]["pare"] = true
 		return false
 	if vrille and k["obj"] == "ballons" and (not k["moi"] or k["obj_t"] <= 0.0):
 		# Les ballons qui tournent autour du kart encaissent le coup.
@@ -1229,7 +1412,7 @@ func _toucher(k: Dictionary, par: Variant, vrille := true) -> bool:
 			k["obj"] = ""
 		k["repit"] = 0.6
 		if k["moi"]:
-			_ev["pare"] = true
+			k["ev"]["pare"] = true
 		return false
 	if vrille:
 		k["vrille"] = 1.0
@@ -1237,14 +1420,17 @@ func _toucher(k: Dictionary, par: Variant, vrille := true) -> bool:
 		k["pieces"] = maxi(k["pieces"] - 3, 0)
 		if par != null and par["p"] != k["p"]:
 			par["touches"] += 1
-		if mode == "bagarre":
+			_remplir(par, 18.0)
+		if porteur != null and porteur["p"] == k["p"]:
+			_perdre_couronne(par)
+		if mode == "bagarre" and regles["style"] != 2:
 			k["coeurs"] -= 1
 			for i in k["coeurs_n"].size():
 				k["coeurs_n"][i].visible = i < k["coeurs"]
 	if k["moi"]:
-		_ev["touche"] = par["nom"] if par != null and not par["moi"] else ""
+		k["ev"]["touche"] = par["nom"] if par != null and not par["moi"] else ""
 	elif par != null and par["moi"]:
-		_ev["bravo"] = k["nom"]
+		par["ev"]["bravo"] = k["nom"]
 	_ev.get_or_add("cris", []).append(["aie", k["p"], (k["n"] as Node3D).global_position])
 	if par != null:
 		_ev["cris"].append(["joie", par["p"], (par["n"] as Node3D).global_position])
@@ -1255,6 +1441,8 @@ func _toucher(k: Dictionary, par: Variant, vrille := true) -> bool:
 func _maj_objets(delta: float) -> void:
 	bob += delta
 	_maj_betes(delta)
+	if phase != "vitrine":
+		vivant.maj(delta, true)
 	for l in [_cadeaux, _pieces]:
 		for e in l:
 			if e["att"] > 0.0:
@@ -1372,6 +1560,14 @@ func _ia(k: Dictionary, delta: float) -> void:
 				break
 			if fer == 2 and absf(_ecart(q["d"], k["d"])) < 9.0 and absf(ex) < 8.0:
 				but = lerpf(but, q["x"], 0.55)
+	if porteur != null and porteur["p"] != k["p"] and absf(_ecart(porteur["d"], k["d"])) < 14.0:
+		but = lerpf(but, porteur["x"], 0.6)
+	elif _couronne != null and porteur == null and fposmod(couronne_d - k["d"], length) < 40.0:
+		but = couronne_x
+	if phase != "vitrine":
+		but = vivant.eviter(k, but)
+	if k["jauge"] >= 100.0 and k["repit"] <= 0.0 and randf() < delta * 0.9 and (k["genre"] in ["grenouille", "hibou", "chat"] or _voisin(k)):
+		coup_special(k)
 	for e in _pieges:
 		var a := wrapf(e["d"] - k["d"], -length / 2.0, length / 2.0)
 		if a > 0.0 and a < 28.0 and absf(e["x"] - k["x"]) < 3.0:
@@ -1421,9 +1617,18 @@ func _voisin(k: Dictionary) -> bool:
 
 
 # ------------------------------------------------------------------ déroulement
-## braq : volant ; derape, frein : boutons ; objet : vient d'appuyer.
-func avancer(delta: float, braq: float, derape: bool, frein: float, objet: bool, gaz := 1.0, epaule := false) -> Dictionary:
+const RIEN := {"braq": 0.0, "derape": false, "frein": 0.0, "gaz": 0.0, "objet": false, "epaule": false, "special": false, "klaxon": false}
+
+
+## ordres : pour chaque joueur de cet appareil, {braq, derape, frein, gaz, objet, epaule, special, klaxon} (voir RIEN).
+## Rend les événements communs ; ceux de chaque joueur sont dans joueurs[i]["ev"].
+func avancer(delta: float, ordres: Array) -> Dictionary:
 	_ev = {}
+	for k in joueurs:
+		k["ev"] = {}
+	for i in joueurs.size():
+		if ordres[i]["klaxon"]:
+			_ev.get_or_add("pouets", []).append([joueurs[i]["look"].get("klaxon", 0), (joueurs[i]["n"] as Node3D).global_position, joueurs[i]["p"]])
 	if phase == "countdown":
 		countdown -= delta
 		var c := int(ceilf(countdown - 0.6))
@@ -1431,46 +1636,63 @@ func avancer(delta: float, braq: float, derape: bool, frein: float, objet: bool,
 			_last_count = c
 			_ev["count"] = c
 		# Départ canon : appuyer sur le bouton de dérapage pile sur le « 1 ».
-		if derape and not moi["appui"] and countdown < 2.6:
-			moi["force"] = countdown
-		moi["appui"] = derape
+		for i in joueurs.size():
+			var derape: bool = ordres[i]["derape"]
+			if derape and not joueurs[i]["appui"] and countdown < 2.6:
+				joueurs[i]["force"] = countdown
+			joueurs[i]["appui"] = derape
 		if countdown <= 0.6:
 			phase = "race"
 			_ev["go"] = true
-			if moi["force"] > 0.65 and moi["force"] < 1.5 and moi["force"] != 1.0:
-				moi["elan"] = 1.2
-				_ev["canon"] = true
+			for k in joueurs:
+				if k["force"] > 0.65 and k["force"] < 1.5 and k["force"] != 1.0:
+					k["elan"] = 1.2
+					k["ev"]["canon"] = true
 		_maj_objets(delta)
 		_afficher(delta)
 		return _ev
 	time += delta
 	for k in karts:
 		# Rattrapage discret : le peloton reste groupé autour du joueur.
-		if k["moi"] and not auto and phase == "race":
+		if k["moi"] and not auto and k["fin"] <= 0.0:
+			var o: Dictionary = ordres[k["joueur"]]
 			if k["obj"] != "":
 				var av: float = k["obj_t"]
 				k["obj_t"] -= delta
 				if av > 0.0 and k["obj_t"] <= 0.0:
-					_ev["obtenu"] = true
-				if objet and k["obj_t"] <= 0.0:
+					k["ev"]["obtenu"] = true
+				if o["objet"] and k["obj_t"] <= 0.0:
 					_utiliser(k)
-			if derape and not k["appui"] and k["h"] > 0.4 and k["figure"] <= 0.0 and k["der"] == 0.0:
+			if o["derape"] and not k["appui"] and k["h"] > 0.4 and k["figure"] <= 0.0 and k["der"] == 0.0:
 				k["figure"] = 2.0
-			k["appui"] = derape
-			if epaule:
-				charger(k, braq)
-			_conduire(k, delta, braq, derape, frein, gaz)
+			k["appui"] = o["derape"]
+			if o["epaule"]:
+				charger(k, o["braq"])
+			if o["special"]:
+				coup_special(k)
+			_conduire(k, delta, o["braq"], o["derape"], o["frein"], o["gaz"])
 		else:
 			var niv: float = k["niv"]
-			if not k["moi"]:
+			if not k["humain"]:
 				if mode == "bagarre":
-					k["niv"] = niv * clampf(1.0 + _ecart(moi["d"], k["d"]) / 500.0, 0.78, 1.12)
+					var but: Dictionary = porteur if porteur != null and porteur["p"] != k["p"] else moi
+					k["niv"] = niv * clampf(1.0 + _ecart(but["d"], k["d"]) / 500.0, 0.78, 1.12)
 				else:
-					k["niv"] = niv * clampf(1.0 + (moi["d"] - k["d"]) / 1900.0, 0.92, 1.05)
+					# À plusieurs, le peloton suit la moyenne des joueurs.
+					var m := 0.0
+					var nb := 0
+					for q in karts:
+						if q["humain"]:
+							m += q["d"]
+							nb += 1
+					m = m / nb if nb > 0 else moi["d"]
+					k["niv"] = niv * clampf(1.0 + (m - k["d"]) / 1900.0, 0.92, 1.05)
 			_ia(k, delta)
 			k["niv"] = niv
 	_bousculer()
+	_maj_pouvoirs(delta)
 	_maj_objets(delta)
+	_maj_couronne(delta)
 	_classer()
 	if mode == "bagarre" or mode == "elimination":
 		_arbitrer(delta)
@@ -1480,24 +1702,29 @@ func avancer(delta: float, braq: float, derape: bool, frein: float, objet: bool,
 				_arrives += 1
 				k["fin"] = time
 				k["place"] = _arrives
-				if k["moi"]:
-					_finir(_arrives)
+				if k["humain"]:
+					_finir(k, _arrives)
 	if mode == "chrono":
 		_suivre_fantome()
 	var tour := lap()
 	if sprint > 0.0:
-		if phase == "finished" and lap_times.is_empty():
-			lap_times.append(time)
-			best_lap = time
-	elif tour > lap_times.size() + 1 and phase == "race":
+		if moi["fin"] > 0.0 and lap_times.is_empty():
+			lap_times.append(moi["fin"])
+			best_lap = moi["fin"]
+	elif tour > lap_times.size() + 1 and moi["fin"] <= 0.0 and phase == "race":
 		lap_times.append(time - lap_start)
 		best_lap = lap_times.min()
 		lap_start = time
 		if mode == "course" or mode == "chrono":
-			_ev["tour"] = tour
-	elif phase == "finished" and (mode == "course" or mode == "chrono") and lap_times.size() < tours:
+			moi["ev"]["tour"] = tour
+	elif moi["fin"] > 0.0 and (mode == "course" or mode == "chrono") and lap_times.size() < tours:
 		lap_times.append(time - lap_start)
 		best_lap = lap_times.min()
+	for i in range(1, joueurs.size()):
+		var q: Dictionary = joueurs[i]
+		if mode == "course" and sprint <= 0.0 and q["fin"] <= 0.0 and lap(q) > q.get("tour_n", 1):
+			q["tour_n"] = lap(q)
+			q["ev"]["tour"] = lap(q)
 	dist = moi["d"]
 	speed = moi["v"]
 	_afficher(delta)
@@ -1509,23 +1736,37 @@ func ligne_arrivee() -> float:
 	return sprint if sprint > 0.0 else tours * length
 
 
-func _finir(p: int) -> void:
-	phase = "finished"
-	finish_time = time
-	place = p
-	moi["place"] = p
-	_ev["fin"] = p
+## Une personne a fini. La course s'arrête quand toutes ont fini.
+func _finir(k: Dictionary, p: int) -> void:
+	k["fin"] = maxf(time, 0.01)
+	k["place"] = p
+	if k["moi"]:
+		k["ev"]["fin"] = p
+	if k == moi:
+		finish_time = time
+		place = p
+	if not karts.any(func(q): return q["humain"] and q["fin"] <= 0.0):
+		phase = "finished"
 
 
 ## Bagarre et élimination : fait sortir ceux qui ont perdu, jusqu'au dernier en piste.
 func _arbitrer(delta: float) -> void:
 	if phase == "finished":
 		return
+	if mode == "bagarre" and regles["style"] == 2:
+		if karts.any(func(k): return k["or"] >= COURONNE):
+			_classer()
+			for k in karts.duplicate():
+				if k["humain"]:
+					_finir(k, k["place"])
+		return
 	if mode == "elimination":
 		var avant := elim_t
 		elim_t -= delta
 		if elim_t <= 5.0 and int(ceilf(avant)) != int(ceilf(elim_t)) and elim_t > 0.0:
-			_ev["alarme"] = moi["place"] == karts.size()
+			for k in joueurs:
+				if k in karts:
+					k["ev"]["alarme"] = k["place"] == karts.size()
 		if elim_t <= 0.0 and karts.size() > 1:
 			elim_t = 15.0
 			for k in karts.duplicate():
@@ -1536,10 +1777,18 @@ func _arbitrer(delta: float) -> void:
 		for k in karts.duplicate():
 			if k["coeurs"] <= 0 and karts.size() > 1:
 				_sortir(k)
-	if not moi in karts:
-		_finir(karts.size() + 1)
-	elif karts.size() == 1:
-		_finir(1)
+	if mode == "bagarre" and regles["style"] == 1:
+		var debout := [0, 1].filter(func(e): return karts.any(func(k): return k["equipe"] == e))
+		if debout.size() == 1:
+			# Toute l'équipe gagne, même ceux qui sont déjà sortis.
+			gagnants = debout[0]
+			for k in karts + sortis:
+				if k["humain"]:
+					_finir(k, 1 if k["equipe"] == gagnants else 2)
+			phase = "finished"
+		return
+	if karts.size() == 1 and karts[0]["humain"]:
+		_finir(karts[0], 1)
 
 
 func _sortir(k: Dictionary) -> void:
@@ -1555,6 +1804,15 @@ func _sortir(k: Dictionary) -> void:
 		if e["c"]["p"] == k["p"]:
 			e["c"] = moi if k["p"] != moi["p"] else karts[0]
 	_ev["sortie"] = [k["nom"], k["moi"], (k["n"] as Node3D).global_position, karts.size()]
+	if k["humain"] and k["equipe"] < 0:
+		_finir(k, k["place"])
+	elif k["humain"] and not karts.any(func(q): return q["humain"]):
+		# Plus aucune personne en piste : l'autre équipe l'emporte.
+		gagnants = 1 - k["equipe"]
+		for q in sortis:
+			if q["humain"]:
+				_finir(q, 2)
+		phase = "finished"
 
 
 ## Un point tous les dixièmes de seconde : distance, travers, cap, hauteur.
@@ -1580,7 +1838,9 @@ func _suivre_fantome() -> void:
 
 func _classer() -> void:
 	var en_piste := karts.filter(func(k): return k["fin"] <= 0.0)
-	if mode == "bagarre":
+	if mode == "bagarre" and regles["style"] == 2:
+		en_piste.sort_custom(func(a, b): return a["or"] * 100.0 + a["touches"] > b["or"] * 100.0 + b["touches"])
+	elif mode == "bagarre":
 		en_piste.sort_custom(func(a, b): return a["coeurs"] * 100 + a["touches"] > b["coeurs"] * 100 + b["touches"])
 	else:
 		en_piste.sort_custom(func(a, b): return a["d"] > b["d"])
@@ -1593,6 +1853,8 @@ func _bousculer() -> void:
 		var a: Dictionary = karts[i]
 		for j in range(i + 1, karts.size()):
 			var b: Dictionary = karts[j]
+			if a["vol"] != null or b["vol"] != null or a["chute"] > 0.0 or b["chute"] > 0.0 or (a["pouv"] > 0.0 and a["genre"] == "chat") or (b["pouv"] > 0.0 and b["genre"] == "chat"):
+				continue
 			var dd: float = wrapf(b["d"] - a["d"], -length / 2.0, length / 2.0)
 			var dx: float = _dx(b["x"], a["x"])
 			for w in [[a, b, 1.0], [b, a, -1.0]]:
@@ -1603,14 +1865,16 @@ func _bousculer() -> void:
 					q["pous_de"] = w[0]
 					q["v"] *= 0.8
 					q["der"] = 0.0
-					if mode == "bagarre":
+					if mode == "bagarre" and (q["equipe"] < 0 or q["equipe"] != w[0]["equipe"]):
 						_toucher(q, w[0])
 					elif q["pieces"] > 0:
 						q["pieces"] -= 1
 						w[0]["pieces"] = mini(w[0]["pieces"] + 1, 10)
 					_ev.get_or_add("coups", []).append((q["n"] as Node3D).global_position)
-					if w[0]["moi"] or q["moi"]:
-						_ev["choc_ep"] = q["nom"] if w[0]["moi"] else ""
+					if w[0]["moi"]:
+						w[0]["ev"]["choc_ep"] = q["nom"]
+					elif q["moi"]:
+						q["ev"]["choc_ep"] = ""
 			if absf(dd) < 2.7 and absf(dx) < 1.9 and absf(a["h"] - b["h"]) < 1.4:
 				if a["com"] > 0.0 or b["com"] > 0.0:
 					_toucher(b if a["com"] > 0.0 else a, a if a["com"] > 0.0 else b)
@@ -1634,8 +1898,9 @@ func _bousculer() -> void:
 						var m: float = (av["v"] + ar["v"]) * 0.5
 						ar["v"] = m * 0.97
 						av["v"] = m * 1.03
-				if a["moi"] or b["moi"]:
-					_ev["choc"] = true
+				for w in [a, b]:
+					if w["moi"]:
+						w["ev"]["choc"] = true
 
 
 ## Les cœurs font toujours face au joueur, et rapetissent de près pour ne pas boucher la vue.
@@ -1664,8 +1929,16 @@ func _afficher(delta: float) -> void:
 		var toupie: float = k["vrille"] * TAU * 1.7 if k["vrille"] > 0.0 else 0.0
 		var salto: float = (2.0 - k["figure"]) * TAU * 1.5 if k["figure"] > 1.33 else 0.0
 		var b := t.basis * Basis(Vector3.UP, -k["cap"] - k["vis"] + toupie + salto)
-		k["taille"] = lerpf(k["taille"], 0.5 if k["petit"] > 0.0 else 1.0, clampf(delta * 7.0, 0.0, 1.0))
+		if k["pouv"] > 0.0 and k["genre"] == "renard":
+			b = b * Basis(Vector3.UP, bob * 24.0)
+		k["taille"] = lerpf(k["taille"], 0.5 if k["petit"] > 0.0 else (1.75 if k["pouv"] > 0.0 and k["genre"] == "ours" else 1.0), clampf(delta * 7.0, 0.0, 1.0))
 		n.transform = Transform3D(b * Basis.from_scale(Vector3.ONE * k["taille"]), t.origin)
+		if k["vol"] != null:
+			n.transform = vivant.en_vol(k)
+		elif k["chute"] > 0.0:
+			n.position -= t.basis.y * pow(1.5 - k["chute"], 2.0) * 14.0
+		if phase != "vitrine":
+			vivant.aura(k)
 		_montrer_objet(k)
 		if k["coeurs_p"] != null:
 			_tourner_coeurs(k["coeurs_p"], t)
@@ -1674,6 +1947,8 @@ func _afficher(delta: float) -> void:
 		m["corps"].position.y = tr
 		m["corps"].rotation.z = -k["ep_s"] * sin(k["ep"] / EPAULE * PI) * 0.5 - k["braq"] * 0.05 * clampf(k["v"] / 30.0, 0.0, 1.0)
 		m["pilote"].rotation.z = -k["braq"] * 0.2
+		if m["helice"] != null:
+			m["helice"].rotation.y = bob * (4.0 + absf(k["v"]) * 0.6)
 		m["volant"].rotation.y = -k["braq"] * 1.3
 		var feu: bool = k["elan"] > 0.0 or k["com"] > 0.0
 		m["flammes"].visible = feu
@@ -1717,7 +1992,7 @@ func _montrer_objet(k: Dictionary) -> void:
 
 func classement() -> Array:
 	var r := karts + sortis
-	r.sort_custom(func(a, b): return a["place"] < b["place"])
+	r.sort_custom(func(a, b): return a["place"] < b["place"] if gagnants < 0 or a["equipe"] == b["equipe"] else a["equipe"] == gagnants)
 	return r
 
 
@@ -1725,8 +2000,8 @@ func rank() -> int:
 	return moi["place"]
 
 
-func lap() -> int:
-	return clampi(int(floorf(moi["d"] / length)) + 1, 1, tours if mode == "course" or mode == "chrono" else 99)
+func lap(k := moi) -> int:
+	return clampi(int(floorf(k["d"] / length)) + 1, 1, tours if mode == "course" or mode == "chrono" else 99)
 
 
 # ------------------------------------------------------------------ podium

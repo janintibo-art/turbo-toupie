@@ -123,7 +123,12 @@ static var _roues := {}
 
 
 ## Un kart et son pilote. Rend {corps, pilote, roues: [av g, av d, ar g, ar d], flammes, volant} sous « parent ». L'avant est -Z.
-static func kart(parent: Node3D, p: Dictionary, numero: int = 1) -> Dictionary:
+static func kart(parent: Node3D, p: Dictionary, numero: int = 1, look := {}) -> Dictionary:
+	if look.get("couleur", 0) > 0:
+		# Couleur achetée au garage.
+		p = p.duplicate()
+		p["c"] = Garage.ARTICLES["couleur"][look["couleur"]]["c"]
+		p["c2"] = Garage.ARTICLES["couleur"][look["couleur"]]["c2"]
 	var c: Color = p["c"]
 	var c2: Color = p["c2"]
 	var noir := Color(0.13, 0.13, 0.17)
@@ -183,7 +188,10 @@ static func kart(parent: Node3D, p: Dictionary, numero: int = 1) -> Dictionary:
 	var volant := pose(corps, forme([["anneau", Vector3.ZERO, Vector3(0.54, 0.5, 0.54), noir], ["boite", Vector3.ZERO, Vector3(0.44, 0.04, 0.08), gris], ["boule", Vector3.ZERO, Vector3(0.15, 0.08, 0.15), c2]]))
 	volant.position = Vector3(0, 0.98, -0.38)
 	volant.rotation.x = deg_to_rad(62)
-	var cle := c2.to_html()
+	var style: int = look.get("roues", 0)
+	var cle := c2.to_html() if style == 0 else "style%d" % style
+	if style > 0 and not _roues.has(cle):
+		_roues[cle] = Garage.roue(style)
 	if not _roues.has(cle):
 		var q := [["cyl", Vector3.ZERO, Vector3(0.68, 0.36, 0.68), noir, Vector3(0, 0, 90)], ["cyl", Vector3.ZERO, Vector3(0.62, 0.42, 0.62), Color(0.19, 0.19, 0.24), Vector3(0, 0, 90)],
 			["cyl", Vector3.ZERO, Vector3(0.4, 0.44, 0.4), c2, Vector3(0, 0, 90)], ["boule", Vector3.ZERO, Vector3(0.52, 0.16, 0.16), gris]]
@@ -196,16 +204,23 @@ static func kart(parent: Node3D, p: Dictionary, numero: int = 1) -> Dictionary:
 		_roues[cle] = forme(q)
 	var roues := []
 	for q in [Vector3(-0.84, 0.34, -0.95), Vector3(0.84, 0.34, -0.95), Vector3(-0.88, 0.36, 0.85), Vector3(0.88, 0.36, 0.85)]:
-		var n := pose(parent, _roues[cle])
+		var n := pose(parent, _roues[cle], mat_lueur() if style == 4 else null)
 		n.position = q
 		roues.append(n)
 	var pilote := pose(parent, _pilote(p))
 	pilote.position = Vector3(0, 0.6, 0.28)
+	var h: int = look.get("chapeau", 0)
+	if h > 0:
+		pose(pilote, Garage.chapeau(h))
+	var helice: Node3D = null
+	if h == 5:
+		helice = pose(pilote, Garage.helice())
+		helice.position = Vector3(0, 1.78, 0)
 	# Flammes d'échappement, visibles pendant les turbos.
 	var flammes := pose(corps, forme([["cone", Vector3(-0.28, 0.9, 2.0), Vector3(0.3, 0.8, 0.3), Color("FF8A2A"), Vector3(75, 0, 0)], ["cone", Vector3(0.28, 0.9, 2.0), Vector3(0.3, 0.8, 0.3), Color("FF8A2A"), Vector3(75, 0, 0)],
 		["cone", Vector3(-0.28, 0.88, 1.9), Vector3(0.18, 0.5, 0.18), Color("FFF3A0"), Vector3(75, 0, 0)], ["cone", Vector3(0.28, 0.88, 1.9), Vector3(0.18, 0.5, 0.18), Color("FFF3A0"), Vector3(75, 0, 0)]]), mat_lueur(), false)
 	flammes.visible = false
-	return {"corps": corps, "pilote": pilote, "roues": roues, "flammes": flammes, "volant": volant}
+	return {"corps": corps, "pilote": pilote, "roues": roues, "flammes": flammes, "volant": volant, "helice": helice}
 
 
 ## Les pilotes : même corps rond, chacun ses oreilles, son museau et ses couleurs.

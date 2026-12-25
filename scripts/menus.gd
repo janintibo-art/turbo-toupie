@@ -9,7 +9,7 @@ const DIFFS := ["FACILE", "NORMAL", "DIFFICILE"]
 const VR_MODES := ["CONFORT", "EXTRÊME"]
 const GFX := ["BAS", "NORMAL", "HAUT", "EXTRA"]
 ## Où chaque menu s'affiche (les autres : panneau au centre).
-const DISPOSITION := {"accueil": "accueil", "coupes": "cote", "circuits": "cote", "reglages": "cote", "pilote": "cote", "options": "cote", "aide": "cote", "podium": "cote"}
+const DISPOSITION := {"accueil": "accueil", "coupes": "cote", "circuits": "cote", "reglages": "cote", "plusieurs": "cote", "garage": "cote", "confort": "cote", "pilote": "cote", "options": "cote", "aide": "cote", "podium": "cote"}
 
 var jeu: Node
 var hud: Hud
@@ -42,7 +42,24 @@ var r_vitesse := 1
 var r_objets := 1
 var r_coeurs := 4
 var r_miroir := false
+var r_style := 0
+var r_pouvoirs := true
 var ferocite := 1
+## Joueurs sur cet écran ; pilote du deuxième ; à qui de choisir (0 ou 1).
+var nb_joueurs := 1
+var pilote2 := 1
+var tour_choix := 0
+var garage := Garage.new()
+## Pièces gagnées à la dernière course.
+var gain := 0
+## Ce qu'on regarde au garage, rayon par rayon.
+var _essai := {}
+## Casque : l'horizon reste droit dans les loopings ; vibrations (0 aucune, 1 chocs, 2 tout) ; la question du début a été posée.
+var horizon := false
+var vibrations := 2
+var confort_choisi := false
+const STYLES := ["CHACUN POUR SOI", "ROUGES CONTRE BLEUS", "VOLE LA COURONNE"]
+const VIBRATIONS := ["AUCUNE", "SEULEMENT LES CHOCS", "CHOCS ET ROUTE"]
 const TYPES := ["COURSE", "ÉLIMINATION"]
 const NOMS_VITESSE := ["TRANQUILLE", "NORMALE", "TURBO"]
 const NOMS_OBJETS := ["AUCUN", "NORMAUX", "DEUX FOIS PLUS", "QUE DES ARMES"]
@@ -59,6 +76,8 @@ var _retour_tenu := true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	garage.ecrire = jeu.capture_dir == ""
+	garage.charger()
 	_charger()
 	appliquer_volumes()
 
@@ -86,6 +105,11 @@ func _charger() -> void:
 		r_coeurs = clampi(int(c.get_value("course", "coeurs", 4)), 1, 6)
 		r_miroir = bool(c.get_value("course", "miroir", false))
 		ferocite = clampi(int(c.get_value("course", "ferocite", 1)), 0, 2)
+		r_style = clampi(int(c.get_value("course", "style", 0)), 0, 2)
+		r_pouvoirs = bool(c.get_value("course", "pouvoirs", true))
+		horizon = bool(c.get_value("vr", "horizon", false))
+		vibrations = clampi(int(c.get_value("vr", "vibrations", 2)), 0, 2)
+		confort_choisi = bool(c.get_value("vr", "confort_choisi", false))
 	var r := ConfigFile.new()
 	if r.load(RECORDS_PATH) == OK:
 		records = r.get_value("records", "liste", {})
@@ -106,13 +130,16 @@ func enregistrer() -> void:
 	c.set_value("jeu", "difficulte", difficulty)
 	c.set_value("jeu", "pilote", kart_pilote)
 	c.set_value("jeu", "gaz_auto", auto_gaz)
-	for e in [["type", r_type], ["tours", r_tours], ["rivaux", r_rivaux], ["vitesse", r_vitesse], ["objets", r_objets], ["coeurs", r_coeurs], ["miroir", r_miroir], ["ferocite", ferocite]]:
+	for e in [["type", r_type], ["tours", r_tours], ["rivaux", r_rivaux], ["vitesse", r_vitesse], ["objets", r_objets], ["coeurs", r_coeurs], ["miroir", r_miroir], ["ferocite", ferocite], ["style", r_style], ["pouvoirs", r_pouvoirs]]:
 		c.set_value("course", e[0], e[1])
 	c.set_value("image", "secousses", shake)
 	c.set_value("image", "graphismes", graphics)
 	if _vue_choisie:
 		c.set_value("image", "interieur", view_inside)
 	c.set_value("vr", "mode", vr_mode)
+	c.set_value("vr", "horizon", horizon)
+	c.set_value("vr", "vibrations", vibrations)
+	c.set_value("vr", "confort_choisi", confort_choisi)
 	c.set_value("vr", "volant", vr_hand)
 	c.save(OPTIONS_PATH)
 
@@ -137,11 +164,19 @@ func ranger_resultat(id: String, temps: float, place: int, tour: float) -> bool:
 
 ## Les règles de la prochaine course, selon ce qui a été choisi.
 func regles(piste: int, manche: int) -> Dictionary:
+	var r := _regles(piste, manche)
+	r["humains"] = [{"p": kart_pilote, "look": garage.porte.duplicate()}]
+	if nb_joueurs == 2:
+		r["humains"].append({"p": pilote2, "look": {}})
+	return r
+
+
+func _regles(piste: int, manche: int) -> Dictionary:
 	if manche >= 0:
 		return {"mode": "course", "ferocite": ferocite}
 	if mode_jeu == "chrono":
 		return {"mode": "chrono", "objets": 0}
-	var r := {"mode": "course", "tours": r_tours, "rivaux": r_rivaux, "vitesse": r_vitesse, "objets": r_objets, "ferocite": ferocite, "miroir": r_miroir, "coeurs": r_coeurs}
+	var r := {"mode": "course", "tours": r_tours, "rivaux": r_rivaux, "vitesse": r_vitesse, "objets": r_objets, "ferocite": ferocite, "miroir": r_miroir, "coeurs": r_coeurs, "style": r_style if mode_jeu == "bagarre" else 0, "pouvoirs": r_pouvoirs}
 	if mode_jeu == "bagarre":
 		r["mode"] = "bagarre"
 	elif r_type == 1 and not Karts.PISTES[piste].has("arrivee"):
@@ -151,6 +186,8 @@ func regles(piste: int, manche: int) -> Dictionary:
 
 ## Les records de temps ne comptent que pour les courses aux règles d'origine ; la bagarre et l'élimination gardent la meilleure place.
 func ranger_course(k: Karts) -> bool:
+	if nb_joueurs > 1:
+		return false
 	var id: String = k.def["id"]
 	if k.mode == "chrono":
 		var mieux := ranger_resultat(id + "_chrono", k.finish_time, 1, k.best_lap)
@@ -163,7 +200,7 @@ func ranger_course(k: Karts) -> bool:
 	if k.mode != "course":
 		return ranger_resultat(id + "_" + k.mode, 0.0, k.place, 0.0)
 	var r := k.regles
-	if r["rivaux"] == 7 and r["vitesse"] == 1 and r["objets"] == 1 and not r["miroir"] and (r["tours"] == 3 or k.sprint > 0.0):
+	if r["rivaux"] == 7 and r["vitesse"] == 1 and r["objets"] == 1 and r["pouvoirs"] and not r["miroir"] and (r["tours"] == 3 or k.sprint > 0.0):
 		return ranger_resultat(id, k.finish_time, k.place, k.best_lap)
 	return false
 
@@ -202,9 +239,20 @@ func appliquer_volumes() -> void:
 func open(id: String, choix: int = 0) -> void:
 	if id == "options":
 		_retour_options = current if current != "" else "accueil"
+	if id == "accueil":
+		nb_joueurs = 1
+		tour_choix = 0
+		if jeu.xr_active and not confort_choisi and jeu.capture_dir == "":
+			id = "confort"
+			choix = 1
 	if id == "pilote":
 		_pilote_avant = kart_pilote
-		choix = kart_pilote
+		if tour_choix == 1 and pilote2 == kart_pilote:
+			pilote2 = (kart_pilote + 1) % Karts.PILOTES.size()
+		choix = kart_pilote if tour_choix == 0 else pilote2
+		jeu.montrer_pilote(choix, garage.porte if tour_choix == 0 else {})
+	if id == "garage":
+		_essai = garage.porte.duplicate()
 	current = id
 	sel = choix
 	_image = Engine.get_process_frames()
@@ -235,7 +283,10 @@ func _titre() -> String:
 		"coupes": return "GRAND PRIX"
 		"circuits": return {"bagarre": "BAGARRE", "chrono": "CONTRE LA MONTRE"}.get(mode_jeu, "COURSE LIBRE")
 		"reglages": return Karts.PISTES[circuit]["name"]
-		"pilote": return "CHOISIS TON PILOTE"
+		"pilote": return "CHOISIS TON PILOTE" if nb_joueurs == 1 else "JOUEUR %d : TON PILOTE" % (tour_choix + 1)
+		"plusieurs": return "À PLUSIEURS"
+		"garage": return "GARAGE"
+		"confort": return "BIENVENUE !"
 		"options": return "OPTIONS"
 		"aide": return "COMMENT JOUER"
 		"pause": return "PAUSE"
@@ -253,9 +304,16 @@ func _entete() -> String:
 		"circuits": return {"bagarre": "Chacun a ses cœurs : le dernier debout gagne", "chrono": "Seul en piste, contre ton meilleur temps"}.get(mode_jeu, "Choisis un circuit, puis tes règles")
 		"reglages": return "BAGARRE" if mode_jeu == "bagarre" else "RÈGLES DE LA COURSE"
 		"pilote": return {"gp": "GRAND PRIX", "libre": "COURSE LIBRE", "bagarre": "BAGARRE", "chrono": "CONTRE LA MONTRE"}[mode_jeu]
+		"plusieurs": return "Deux joueurs sur cet écran, chacun sa moitié"
+		"garage": return "TU AS  %d  PIÈCES" % garage.pieces
+		"confort": return "Quelles sensations veux-tu dans le casque ?"
 		"arrivee":
 			if jeu.race == null:
 				return ""
+			if jeu.race.gagnants >= 0:
+				return "LES %s GAGNENT !     DURÉE %s" % [Karts.EQUIPES[jeu.race.gagnants]["nom"], Piste.fmt_time(jeu.race.finish_time)]
+			if jeu.race.mode == "bagarre" and jeu.race.regles["style"] == 2:
+				return "%s     COURONNE GARDÉE %d SECONDES" % [Piste.texte_place(jeu.race.place), int(jeu.race.moi["or"])]
 			if jeu.race.mode == "bagarre":
 				return "%s     %d TOUCHÉS     DURÉE %s" % [Piste.texte_place(jeu.race.place), jeu.race.moi["touches"], Piste.fmt_time(jeu.race.finish_time)]
 			if jeu.race.mode == "elimination":
@@ -278,10 +336,25 @@ func _choix(v: String) -> String:
 func _lignes() -> Array:
 	match current:
 		"accueil":
-			var r := [_l("GRAND PRIX"), _l("COURSE LIBRE"), _l("BAGARRE"), _l("CONTRE LA MONTRE"), _l("OPTIONS"), _l("COMMENT JOUER")]
+			var r := [_l("GRAND PRIX"), _l("COURSE LIBRE"), _l("BAGARRE"), _l("CONTRE LA MONTRE"), _l("À PLUSIEURS"), _l("GARAGE", "", "%d" % garage.pieces), _l("OPTIONS"), _l("COMMENT JOUER")]
 			if not OS.has_feature("mobile"):
 				r.append(_l("QUITTER"))
 			return r
+		"plusieurs":
+			var r := []
+			if jeu.camera != null:
+				r = [_l("À DEUX : GRAND PRIX"), _l("À DEUX : COURSE LIBRE"), _l("À DEUX : BAGARRE")]
+			return r + [_l("RETOUR")]
+		"garage":
+			var r := []
+			for q in Garage.RAYONS:
+				var i: int = _essai[q]
+				var a: Dictionary = Garage.ARTICLES[q][i]
+				var etat := "PORTÉ" if garage.porte[q] == i else ("À TOI" if garage.a_moi(q, i) else "%d PIÈCES" % a["prix"])
+				r.append(_l({"couleur": "COULEUR", "chapeau": "CHAPEAU", "roues": "ROUES", "klaxon": "KLAXON"}[q], etat, _choix(a["nom"])))
+			return r + [_l("RETOUR")]
+		"confort":
+			return [_l("TOUT DOUX"), _l("ÉQUILIBRÉ"), _l("SENSATIONS FORTES")]
 		"coupes":
 			var r := []
 			for c in KartPistes.COUPES:
@@ -299,7 +372,9 @@ func _lignes() -> Array:
 			var r := []
 			var sprint: bool = Karts.PISTES[circuit].has("arrivee")
 			if mode_jeu == "bagarre":
-				r.append(_l("CŒURS", "", _choix(str(r_coeurs))))
+				r.append(_l("STYLE", "", _choix(STYLES[r_style])))
+				if r_style != 2:
+					r.append(_l("CŒURS", "", _choix(str(r_coeurs))))
 			else:
 				if not sprint:
 					r.append(_l("TYPE", "", _choix(TYPES[r_type])))
@@ -308,15 +383,15 @@ func _lignes() -> Array:
 			r += [_l("RIVAUX", "", _choix(str(r_rivaux))), _l("CARACTÈRE", "", _choix(NOMS_FEROCITE[ferocite])), _l("VITESSE", "", _choix(NOMS_VITESSE[r_vitesse]))]
 			if mode_jeu != "bagarre":
 				r.append(_l("OBJETS", "", _choix(NOMS_OBJETS[r_objets])))
-			return r + [_l("CIRCUIT MIROIR", "", _choix("OUI" if r_miroir else "NON")), _l("C'EST PARTI !"), _l("RETOUR")]
+			return r + [_l("COUPS SPÉCIAUX", "", _choix("OUI" if r_pouvoirs else "NON")), _l("CIRCUIT MIROIR", "", _choix("OUI" if r_miroir else "NON")), _l("C'EST PARTI !"), _l("RETOUR")]
 		"pilote":
-			return Karts.PILOTES.map(func(p): return _l(p["nom"], p["mot"]))
+			return range(Karts.PILOTES.size()).map(func(i): return _l(Karts.PILOTES[i]["nom"], Karts.PILOTES[i]["mot"], "JOUEUR 1" if tour_choix == 1 and i == kart_pilote else ""))
 		"options":
 			var r := [_l("MUSIQUE", "", _choix("%d / 10" % music_vol)), _l("BRUITAGES", "", _choix("%d / 10" % sfx_vol)),
 				_l("DIFFICULTÉ", "", _choix(DIFFS[difficulty])), _l("RIVAUX", "", _choix(NOMS_FEROCITE[ferocite])), _l("ACCÉLÉRATEUR", "", _choix("AUTOMATIQUE" if auto_gaz else "À MOI DE JOUER")), _l("GRAPHISMES", "", _choix(GFX[graphics])),
 				_l("VUE", "", _choix("DANS LE KART" if view_inside else "DERRIÈRE LE KART")), _l("SECOUSSES", "", _choix("OUI" if shake else "NON"))]
 			if jeu.xr_active:
-				r += [_l("SENSATIONS VR", "", _choix(VR_MODES[vr_mode])), _l("CONDUITE VR", "", _choix("VOLANT À DEUX MAINS" if vr_hand else "STICK"))]
+				r += [_l("SENSATIONS VR", "", _choix(VR_MODES[vr_mode])), _l("HORIZON VR", "", _choix("TOUJOURS DROIT" if horizon else "SUIT LA PISTE")), _l("VIBRATIONS", "", _choix(VIBRATIONS[vibrations])), _l("CONDUITE VR", "", _choix("VOLANT À DEUX MAINS" if vr_hand else "STICK"))]
 			return r + [_l("RETOUR")]
 		"aide":
 			return [_l("RETOUR")]
@@ -344,7 +419,7 @@ func _table() -> Array:
 	for i in ordre.size():
 		var k: int = ordre[i]
 		var moi := k == kart_pilote
-		r.append(["%d.  %s%s%s" % [i + 1, Karts.PILOTES[k]["nom"], "  (TOI)" if moi else "", "   %d pts" % pts[k] if gp else ""], Hud.JAUNE if moi else Hud.CREME, moi])
+		r.append(["%d.  %s%s%s" % [i + 1, Karts.PILOTES[k]["nom"], ("  (TOI)" if nb_joueurs == 1 else "  (JOUEUR 1)") if moi else ("  (JOUEUR 2)" if nb_joueurs == 2 and k == pilote2 else ""), "   %d pts" % pts[k] if gp else ""], Hud.JAUNE if moi else Hud.CREME, moi])
 	return r
 
 
@@ -360,7 +435,9 @@ func _desc() -> String:
 			if sel <= p.size():
 				return Karts.PISTES[p[sel - 1]]["desc"]
 		"reglages":
-			return {"CŒURS": "Un coup reçu, un cœur perdu. Sans cœur, on est éliminé.",
+			return {"STYLE": ["Chacun défend ses cœurs.", "Deux équipes. On ne peut pas blesser les siens.", "Garde la couronne 30 secondes en tout. Un coup, et elle change de tête !"][r_style],
+				"COUPS SPÉCIAUX": "Chaque pilote a le sien. La jauge en bas à droite se remplit en roulant.",
+				"CŒURS": "Un coup reçu, un cœur perdu. Sans cœur, on est éliminé.",
 				"TYPE": ["Le premier à la ligne gagne.", "Toutes les 15 secondes, le dernier explose. Il ne doit en rester qu'un."][r_type],
 				"TOURS": "De 1 à 7 tours.", "RIVAUX": "De 1 à 7 rivaux.",
 				"CARACTÈRE": ["Ils font leur course sans t'embêter.", "Ils se défendent et donnent des coups d'épaule.", "Ils te foncent dessus et tirent dès qu'ils peuvent."][ferocite],
@@ -368,7 +445,18 @@ func _desc() -> String:
 				"CIRCUIT MIROIR": "La gauche devient la droite.", "C'EST PARTI !": Karts.PISTES[circuit]["desc"]}.get(_lignes()[sel]["nom"], "")
 		"pilote":
 			var p: Dictionary = Karts.PILOTES[sel]
-			return "VITESSE  %s      DÉPART  %s      VIRAGES  %s" % [_barre(p["vit"], 0.96, 1.04), _barre(p["acc"], 0.7, 1.3), _barre(p["man"], 0.85, 1.17)]
+			return "VITESSE  %s      DÉPART  %s      VIRAGES  %s" % [_barre(p["vit"], 0.96, 1.04), _barre(p["acc"], 0.7, 1.3), _barre(p["man"], 0.85, 1.17)] + "\nCOUP SPÉCIAL, %s : %s" % [p["coup"], p["coup_mot"]]
+		"plusieurs":
+			if sel >= _lignes().size() - 1:
+				return ""
+			var pads := Input.get_connected_joypads().size()
+			return ["Aucune manette branchée.\nJOUEUR 1 : Z Q S D, dérape Espace, objet E, épaule F, spécial R\nJOUEUR 2 : flèches, puis 0, 1, 2 et 3 du pavé numérique", "Une manette branchée : le joueur 1 prend le clavier, le joueur 2 la manette.", "Deux manettes branchées : une chacun."][mini(pads, 2)]
+		"arrivee":
+			return "+ %d pièces pour le garage   (%d en tout)" % [gain, garage.pieces]
+		"garage":
+			return "Gauche / droite pour essayer, valide pour acheter ou mettre.\nChaque course rapporte des pièces : celles que tu ramasses, plus un bonus selon ta place."
+		"confort":
+			return ["L'horizon reste toujours droit, même dans les loopings. Idéal pour commencer.", "La vue se penche avec la piste, sans suivre les coups de volant.", "Tu tournes et tu te renverses avec le kart. Ça secoue !"][sel] + "\nTu pourras changer dans les Options."
 		"options":
 			return {"MUSIQUE": "M coupe la musique pendant la course.", "BRUITAGES": "Moteurs, klaxons et cris des pilotes.",
 				"DIFFICULTÉ": "Facile : les rivaux roulent moins vite et gardent leurs objets plus longtemps.",
@@ -378,14 +466,16 @@ func _desc() -> String:
 				"VUE": "Pendant la course : " + ("bouton B de la manette droite." if jeu.xr_active else "touche V, ou Select à la manette."),
 				"SECOUSSES": "La caméra tremble pendant les chocs." + (" En VR, seulement avec EXTRÊME." if jeu.xr_active else ""),
 				"SENSATIONS VR": "Confort : la tête suit la route sans tourner avec le kart. Extrême : tu tournes avec lui.",
+				"HORIZON VR": "Toujours droit : dans les loopings et le tuyau, tu restes à l'endroit.",
+				"VIBRATIONS": "Dans les mains : les chocs, l'herbe, les vibreurs et les dérapages.",
 				"CONDUITE VR": "Volant : lève les mains comme sur un volant et penche-les pour tourner."}.get(_lignes()[sel]["nom"], "")
 		"aide":
 			var t := ""
 			if jeu.xr_active:
-				t = "TOURNER : stick, ou volant à deux mains (Options)\nACCÉLÉRER : gâchette droite     FREINER, RECULER : gâchette gauche\nDÉRAPER : garder la poignée droite, ou A\nOBJET : poignée gauche, ou X     COUP D'ÉPAULE : Y\nVUE : B     PAUSE : bouton menu\n\n"
+				t = "TOURNER : stick, ou volant à deux mains (Options)\nACCÉLÉRER : gâchette droite     FREINER, RECULER : gâchette gauche\nDÉRAPER : garder la poignée droite     OBJET : poignée gauche, ou X\nCOUP D'ÉPAULE : Y     COUP SPÉCIAL : A     KLAXON : clic du stick gauche\nVUE : B     PAUSE : bouton menu\n\n"
 			else:
-				t = "TOURNER : flèches, Q et D, ou stick gauche\nACCÉLÉRER : flèche du haut ou Z, ou gâchette droite\nFREINER, RECULER : flèche du bas ou S, ou gâchette gauche\nDÉRAPER : garder Espace, ou A     OBJET : E, ou Y\nCOUP D'ÉPAULE : F, ou X     VUE : V     PAUSE : Échap\n\n"
-			return t + "Tiens un dérapage dans un virage, puis relâche : les étincelles donnent un mini-turbo, et plus tu tiens, plus il est fort.\nCoup d'épaule : tourne vers un rival et pousse-le dans le mur. En bagarre, chaque coup lui prend un cœur.\nAppuie sur le bouton de dérapage pile sur le « 1 » pour un départ canon."
+				t = "TOURNER : flèches, Q et D, ou stick gauche\nACCÉLÉRER : flèche du haut ou Z, ou gâchette droite\nFREINER, RECULER : flèche du bas ou S, ou gâchette gauche\nDÉRAPER : garder Espace, ou A     OBJET : E, ou Y\nCOUP D'ÉPAULE : F, ou X     COUP SPÉCIAL : R, ou RB\nKLAXON : H, ou clic du stick gauche     VUE : V     PAUSE : Échap\n\n"
+			return t + "Tiens un dérapage dans un virage, puis relâche : les étincelles donnent un mini-turbo, et plus tu tiens, plus il est fort.\nCoup d'épaule : tourne vers un rival et pousse-le dans le mur. En bagarre, chaque coup lui prend un cœur.\nAppuie sur le bouton de dérapage pile sur le « 1 » pour un départ canon.\nDes tonneaux-canons se cachent dans l'herbe : trouve-les !"
 	return ""
 
 
@@ -403,7 +493,7 @@ func choisir(i: int) -> void:
 		return
 	sel = i
 	if current == "pilote":
-		jeu.montrer_pilote(sel)
+		jeu.montrer_pilote(sel, garage.porte if tour_choix == 0 else {})
 	audio.play_ui("k_roulette", -8.0)
 	refresh()
 
@@ -423,6 +513,9 @@ func activate(dir: int) -> void:
 	if current == "reglages" and not _lignes()[sel]["nom"] in ["C'EST PARTI !", "RETOUR"]:
 		_regler_course(1 if dir == 0 else dir)
 		return
+	if current == "garage" and sel < Garage.RAYONS.size():
+		_acheter(dir)
+		return
 	if current == "circuits" and sel == 0:
 		kart_coupe = wrapi(kart_coupe + (1 if dir == 0 else dir), 0, _nb_coupes())
 		audio.play_ui("k_roulette", -5.0, 1.2)
@@ -441,9 +534,29 @@ func activate(dir: int) -> void:
 					elif kart_coupe >= KartPistes.COUPES.size():
 						kart_coupe = 0
 					open("pilote")
-				4: open("options")
-				5: open("aide")
-				6: get_tree().quit()
+				4: open("plusieurs")
+				5: open("garage")
+				6: open("options")
+				7: open("aide")
+				8: get_tree().quit()
+		"plusieurs":
+			var nom: String = _lignes()[sel]["nom"]
+			if nom.begins_with("À DEUX"):
+				nb_joueurs = 2
+				tour_choix = 0
+				mode_jeu = ["gp", "libre", "bagarre"][sel]
+				kart_coupe = KartPistes.COUPES.size() if mode_jeu == "bagarre" else mini(kart_coupe, KartPistes.COUPES.size() - 1)
+				open("pilote")
+			else:
+				back()
+		"garage":
+			back()
+		"confort":
+			horizon = sel == 0
+			vr_mode = 1 if sel == 2 else 0
+			confort_choisi = true
+			enregistrer()
+			open("accueil")
 		"coupes":
 			if sel >= KartPistes.COUPES.size():
 				back()
@@ -467,10 +580,18 @@ func activate(dir: int) -> void:
 				enregistrer()
 				jeu.lancer(circuit)
 		"pilote":
-			kart_pilote = sel
-			enregistrer()
+			if tour_choix == 1:
+				if sel == kart_pilote:
+					return
+				pilote2 = sel
+			else:
+				kart_pilote = sel
+				enregistrer()
 			audio.play_ui("k_joie_%d" % sel, -2.0)
-			if mode_jeu == "gp":
+			if nb_joueurs == 2 and tour_choix == 0:
+				tour_choix = 1
+				open("pilote")
+			elif mode_jeu == "gp":
 				open("coupes", kart_coupe)
 			else:
 				open("circuits", 1)
@@ -510,6 +631,23 @@ func activate(dir: int) -> void:
 				2: jeu.retour_menu("accueil")
 
 
+## Garage : gauche / droite essaie, valider achète ou met.
+func _acheter(dir: int) -> void:
+	var q: String = Garage.RAYONS[sel]
+	if dir != 0:
+		_essai[q] = wrapi(_essai[q] + dir, 0, Garage.ARTICLES[q].size())
+		if q == "klaxon":
+			jeu.pouet(_essai[q])
+		else:
+			audio.play_ui("k_roulette", -5.0, 1.2)
+	elif garage.prendre(q, _essai[q]):
+		audio.play_ui("k_objet", -3.0)
+	else:
+		audio.play_ui("k_perdu", -12.0, 1.6)
+	jeu.montrer_pilote(kart_pilote, _essai)
+	refresh()
+
+
 func _ouvrir_regles() -> void:
 	open("reglages")
 	sel = _lignes().size() - 2
@@ -518,6 +656,8 @@ func _ouvrir_regles() -> void:
 
 func _regler_course(pas: int) -> void:
 	match _lignes()[sel]["nom"]:
+		"STYLE": r_style = wrapi(r_style + pas, 0, STYLES.size())
+		"COUPS SPÉCIAUX": r_pouvoirs = not r_pouvoirs
 		"CŒURS": r_coeurs = wrapi(r_coeurs + pas, 1, 7)
 		"TYPE": r_type = wrapi(r_type + pas, 0, TYPES.size())
 		"TOURS": r_tours = wrapi(r_tours + pas, 1, 8)
@@ -545,6 +685,10 @@ func _regler(dir: int) -> void:
 		"VUE": changer_vue()
 		"SECOUSSES": shake = not shake
 		"SENSATIONS VR": vr_mode = wrapi(vr_mode + pas, 0, VR_MODES.size())
+		"HORIZON VR": horizon = not horizon
+		"VIBRATIONS":
+			vibrations = wrapi(vibrations + pas, 0, 3)
+			jeu.rumble(0.6, 0.15)
 		"CONDUITE VR": vr_hand = not vr_hand
 		"RETOUR":
 			if dir == 0:
@@ -565,13 +709,25 @@ func changer_vue() -> void:
 func back() -> void:
 	match current:
 		"options":
-			open(_retour_options, 2 if _retour_options == "pause" else 4)
+			open(_retour_options, 2 if _retour_options == "pause" else 6)
 		"pilote":
-			jeu.montrer_pilote(_pilote_avant)
+			if tour_choix == 1:
+				tour_choix = 0
+				open("pilote")
+				return
+			jeu.montrer_pilote(_pilote_avant, garage.porte)
+			if nb_joueurs == 2:
+				open("plusieurs", ["gp", "libre", "bagarre"].find(mode_jeu))
+				return
 			open("accueil", ["gp", "libre", "bagarre", "chrono"].find(mode_jeu))
 		"coupes", "circuits": open("pilote")
 		"reglages": open("circuits", _pistes().find(circuit) + 1)
-		"aide": open("accueil", 5)
+		"aide": open("accueil", 7)
+		"plusieurs": open("accueil", 4)
+		"garage":
+			jeu.montrer_pilote(kart_pilote, garage.porte)
+			open("accueil", 5)
+		"confort": activate(0)
 		"pause": jeu.resume()
 		"arrivee", "podium":
 			jeu.retour_menu("coupes" if jeu.kart_manche >= 0 else "circuits")

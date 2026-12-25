@@ -6,13 +6,13 @@ extends Karts
 const D := 13.0
 const X := -15.2
 var _plateau: MeshInstance3D
-var _pilote_vu := -1
+var _vu := []
 var _entree := 0.0
 
 
-func installer(p_index: int, pilote: int) -> void:
+func installer(p_index: int, pilote: int, look := {}) -> void:
 	phase = "vitrine"
-	preparer(p_index, 1, pilote, -1)
+	preparer(p_index, 1, pilote, -1, {"humains": [{"p": pilote, "look": look}]})
 	auto = true
 	for k in karts:
 		if not k["moi"]:
@@ -30,17 +30,17 @@ func installer(p_index: int, pilote: int) -> void:
 		p.append(["boule", Vector3(cos(a) * 2.38, 0.3, sin(a) * 2.38), Vector3(0.32, 0.32, 0.32), Color("FFD23F") if i % 2 == 0 else Color.WHITE])
 	_plateau = Jouet.pose(self, Jouet.forme(p))
 	_plateau.transform = _sur(D, X, 0.0)
-	montrer(pilote)
+	montrer(pilote, regles["humains"][0]["look"])
 	dist = D
 
 
-func montrer(pilote: int) -> void:
-	if pilote == _pilote_vu:
+func montrer(pilote: int, look := {}) -> void:
+	if _vu == [pilote, look]:
 		return
-	_pilote_vu = pilote
+	_vu = [pilote, look.duplicate()]
 	var n := Node3D.new()
 	add_child(n)
-	var m := Jouet.kart(n, PILOTES[pilote], pilote + 1)
+	var m := Jouet.kart(n, PILOTES[pilote], pilote + 1, look)
 	if moi.has("n") and is_instance_valid(moi["n"]):
 		(moi["n"] as Node3D).queue_free()
 	moi = {"n": n, "m": m, "p": pilote, "d": D, "v": 0.0}
@@ -66,6 +66,8 @@ func tourner(delta: float) -> void:
 	_maj_objets(delta)
 	_classer()
 	_afficher(delta)
+	if moi["m"]["helice"] != null:
+		moi["m"]["helice"].rotation.y = bob * 9.0
 	_poser_pilote()
 
 

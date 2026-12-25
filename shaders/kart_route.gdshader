@@ -13,6 +13,9 @@ uniform float motif = 0.0;
 // Demi-largeur de la route ; fenetres = 1 dans le tuyau : des ouvertures au plafond.
 uniform float large = 9.0;
 uniform float fenetres = 0.0;
+// Pont : zones (début, fin, travers min, travers max) ; état 1 = ça craque, 2 = tombé.
+uniform vec4 trous[4];
+uniform float etats[4];
 float h(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float n(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -23,6 +26,15 @@ void fragment() {
 	float x0 = abs(UV.x);
 	float x = x0 > large - 2.0 ? x0 - (large - 9.0) : min(x0, 7.0);
 	if (fenetres > 0.5 && x0 > 13.0 && abs(fract(UV.y / 16.0) - 0.5) < 0.36 && fract(x0 / 5.2) > 0.12) { discard; }
+	float danger = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (etats[i] > 0.5) {
+			vec2 q = max(vec2(trous[i].x - UV.y, trous[i].z - UV.x), vec2(UV.y - trous[i].y, UV.x - trous[i].w));
+			float hors = max(q.x, q.y);
+			if (etats[i] > 1.5 && hors < 0.0) { discard; }
+			if (hors < 0.7 && (hors > 0.0 || sin(TIME * 18.0) > 0.0)) { danger = 1.0; }
+		}
+	}
 	float dist_v = length(VERTEX);
 	float pres = exp(-dist_v * 0.035);
 	float moyen = n(UV * 0.35) * 0.6 + n(UV * 1.3) * 0.4;
@@ -148,8 +160,9 @@ void fragment() {
 	if (UV.y < 4.0 && x <= 8.0) {
 		c = vec3(mod(floor(UV.x) + floor(UV.y), 2.0) * 0.85 + 0.06) * (0.9 + 0.15 * moyen);
 	}
+	if (danger > 0.5) { c = mix(vec3(1.0, 0.2, 0.05), vec3(1.0, 0.85, 0.1), step(0.5, fract((UV.x + UV.y) * 0.35))); }
 	ALBEDO = c;
 	ROUGHNESS = rug;
 	SPECULAR = 0.35;
-	EMISSION = c * e * max(lueur, motif > 1.5 && motif < 2.5 ? 0.9 : 0.0);
+	EMISSION = c * e * max(lueur, motif > 1.5 && motif < 2.5 ? 0.9 : 0.0) + c * danger * 0.5;
 }

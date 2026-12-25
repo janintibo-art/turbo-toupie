@@ -15,6 +15,8 @@ const ROSE := Color("FF5A8F")
 
 var vr_mode := false
 var _root: Control
+## La partie de l'écran de ce joueur (tout l'écran quand on est seul).
+var _cadre: Control
 var _titre: Label
 var _sous: Label
 var _msg_t := 0.0
@@ -40,6 +42,8 @@ var _coeurs: Control
 var _nb_coeurs := Vector2i(-1, -1)
 var _epaule: ProgressBar
 var _epaule_nom: Label
+var _spe: ProgressBar
+var _spe_nom: Label
 var _carte_ligne := PackedVector2Array()
 var _carte_t := Transform2D()
 var _carte_karts: Array = []
@@ -70,11 +74,15 @@ func _ready() -> void:
 	th.default_font = police
 	_root.theme = th
 	add_child(_root)
+	_cadre = Control.new()
+	_cadre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cadre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_cadre)
 	_faire_course()
-	_titre = _texte(_root, 120, JAUNE, 26)
+	_titre = _texte(_cadre, 120, JAUNE, 26)
 	_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ancre(_titre, Vector4(0, 0.5, 1, 0.5), Vector4(0, -330, 0, -170))
-	_sous = _texte(_root, 44, Color.WHITE, 14)
+	_sous = _texte(_cadre, 44, Color.WHITE, 14)
 	_sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ancre(_sous, Vector4(0, 0.5, 1, 0.5), Vector4(0, -160, 0, 100))
 	_faire_menu()
@@ -90,6 +98,19 @@ func _ready() -> void:
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
+## Écran partagé : ce tableau de bord n'occupe que la bande i sur n, dessiné plus petit.
+func cadrer(i: int, n: int) -> void:
+	if n <= 1:
+		_cadre.scale = Vector2.ONE
+		_cadre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		return
+	var t := _root.size
+	_cadre.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_cadre.scale = Vector2.ONE * 0.62
+	_cadre.position = Vector2(0, t.y * i / n)
+	_cadre.size = Vector2(t.x, t.y / n) / 0.62
+
+
 ## Écran plein pendant que le circuit se construit.
 func voile(on: bool) -> void:
 	_voile.visible = on
@@ -101,7 +122,7 @@ func _faire_course() -> void:
 	_course.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_course.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_course.visible = false
-	_root.add_child(_course)
+	_cadre.add_child(_course)
 	_creme = Control.new()
 	_creme.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_creme.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,6 +161,20 @@ func _faire_course() -> void:
 	_epaule.add_theme_stylebox_override("background", _boite(Color(ENCRE, 0.75), CREME, 3, 8))
 	_epaule.add_theme_stylebox_override("fill", _boite(ORANGE, CREME, 3, 8))
 	bas.add_child(_epaule)
+	# Coup spécial, en bas à droite.
+	var spe := VBoxContainer.new()
+	_ancre(spe, Vector4(1, 1, 1, 1), Vector4(-540, -110, -40, -34))
+	spe.add_theme_constant_override("separation", 6)
+	_course.add_child(spe)
+	_spe_nom = _texte(spe, 28, Color.WHITE, 10)
+	_spe_nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_spe = ProgressBar.new()
+	_spe.custom_minimum_size = Vector2(420, 28)
+	_spe.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_spe.show_percentage = false
+	_spe.add_theme_stylebox_override("background", _boite(Color(ENCRE, 0.75), CREME, 4, 14))
+	_spe.add_theme_stylebox_override("fill", _boite(ROSE, CREME, 4, 14))
+	spe.add_child(_spe)
 	_coeurs = Control.new()
 	_coeurs.position = Vector2(48, 218)
 	_coeurs.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -275,7 +310,12 @@ func maj_course(t: Dictionary) -> void:
 	_record.text = t["info"]
 	_place.visible = t["total"] > 1
 	_sur.visible = t["total"] > 1
-	_coeurs.visible = t["coeurs_max"] > 0 and t["titre"] == "BAGARRE"
+	_coeurs.visible = t["coeurs_max"] > 0
+	_spe.visible = t["special"] >= 0.0
+	_spe_nom.visible = _spe.visible
+	_spe.value = t["special"]
+	_spe_nom.text = t["special_nom"]
+	_spe_nom.modulate = JAUNE if t["special"] >= 100.0 and fmod(Time.get_ticks_msec() * 0.001, 0.5) < 0.35 else CREME
 	if _nb_coeurs != Vector2i(t["coeurs"], t["coeurs_max"]):
 		_nb_coeurs = Vector2i(t["coeurs"], t["coeurs_max"])
 		_coeurs.queue_redraw()
@@ -327,7 +367,7 @@ func _faire_menu() -> void:
 	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ancre(_logo, Vector4(0, 0, 0, 0), Vector4(50, 24, 890, 474))
+	_ancre(_logo, Vector4(0, 0, 0, 0), Vector4(50, 14, 890, 448))
 	_logo.visible = false
 	_root.add_child(_logo)
 	_menu = PanelContainer.new()
@@ -388,7 +428,7 @@ func ouvrir_menu(titre: String, aide: String, disposition: String) -> void:
 		_menu.custom_minimum_size = Vector2(640, 0)
 		_menu.grow_horizontal = Control.GROW_DIRECTION_END
 		_menu.grow_vertical = Control.GROW_DIRECTION_END
-		_ancre(_menu, Vector4(0, 0, 0, 0), Vector4(150, 490, 150, 490))
+		_ancre(_menu, Vector4(0, 0, 0, 0), Vector4(150, 462, 150, 462))
 	_menu_desc.custom_minimum_size = Vector2(_menu.custom_minimum_size.x - 72, 0)
 	_menu.visible = true
 	_course.modulate.a = 0.0
@@ -423,8 +463,13 @@ func remplir_menu(lignes: Array, choix: int, entete: String, desc: String, table
 			l.add_theme_font_size_override("font_size", 34)
 	while _lignes.size() < lignes.size():
 		_ajouter_ligne()
+	# Plus il y a de lignes, plus elles sont fines : tout tient à l'écran.
+	var nb := lignes.size()
+	var haut := 62 if nb <= 7 else (54 if nb <= 9 else (49 if nb <= 11 else 44))
+	_menu_liste.add_theme_constant_override("separation", 9 if nb <= 7 else 6)
 	for i in _lignes.size():
 		var b := _lignes[i]
+		b.custom_minimum_size.y = haut
 		b.visible = i < lignes.size()
 		if not b.visible:
 			continue

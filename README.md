@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/marque/logo.png" alt="Turbo Toupie" width="640"></p>
 
-Un jeu de karts en jouets : 18 circuits et 2 arènes, 8 pilotes, 4 coupes, de la bagarre, des dérapages, des turbos et des objets farfelus.
+Un jeu de karts en jouets : 19 circuits et 3 arènes, 8 pilotes avec chacun son coup spécial, 4 coupes, de la bagarre, des dérapages, des turbos et des objets farfelus.
 Il se joue sur l'écran d'un PC, dans un casque VR branché au PC, ou directement sur un Meta Quest 3.
 
 ![Menu](docs/accueil.jpg)
@@ -25,9 +25,11 @@ Tout est sur la page [**dernier**](../../releases/tag/dernier).
 | Tourner | Flèches, ou Q et D | Stick gauche | Stick, ou volant à deux mains (Options) |
 | Accélérer | Flèche du haut, ou Z | Gâchette droite | Gâchette droite |
 | Freiner, puis reculer | Flèche du bas, ou S | Gâchette gauche | Gâchette gauche |
-| Déraper | Garder Espace | Garder A | Garder la poignée droite, ou A |
+| Déraper | Garder Espace | Garder A | Garder la poignée droite |
 | Objet | E | Y | Poignée gauche, ou X |
 | Coup d'épaule | F | X | Y |
+| Coup spécial | R | RB | A |
+| Klaxon | H | Clic du stick gauche | Clic du stick gauche |
 | Changer de vue | V | Select | Bouton B |
 | Pause | Échap | Start | Bouton menu |
 
@@ -35,16 +37,22 @@ Tiens un dérapage puis relâche : les étincelles donnent un mini-turbo. Pour u
 
 ## Modes de jeu
 
-- **Grand Prix** : quatre coupes. La Coupe de la Folie enchaîne une descente sans tours, une piste de bobsleigh, un tuyau dont on fait tout le tour et un grand huit avec deux loopings.
+- **Grand Prix** : quatre coupes. La Coupe de la Folie enchaîne une descente sans tours, une piste de bobsleigh, un pont qui s'écroule au dernier tour, un tuyau dont on fait tout le tour et un grand huit avec deux loopings.
 - **Course libre** : tours, rivaux, vitesse, objets, circuit miroir, et l'élimination, où le dernier sort toutes les 15 secondes.
-- **Bagarre** : chacun a ses cœurs, le dernier debout gagne.
+- **Bagarre** : chacun pour soi, rouges contre bleus, ou « vole la couronne ». Une des trois arènes est pleine de pièges.
 - **Contre la montre** : seul en piste, contre le fantôme de ton meilleur temps.
+- **À plusieurs** : deux joueurs sur le même écran, coupé en deux. Avec deux manettes, une chacun ; avec une seule, le joueur 1 prend le clavier ; sans manette, le joueur 1 joue avec Z Q S D (Espace, E, F, R) et le joueur 2 avec les flèches et 0, 1, 2, 3 du pavé numérique.
+
+Les pièces ramassées et les bonnes places se dépensent au **garage** : couleurs, chapeaux, roues et klaxons.
+Des tonneaux-canons sont cachés dans l'herbe de certains circuits : ce sont des raccourcis.
+Dans le casque, le jeu demande au premier lancement quelles sensations tu veux. « Tout doux » garde l'horizon toujours droit, même dans les loopings.
 
 | | |
 |---|---|
 | ![Course](docs/course.jpg) | ![Circuits](docs/circuits.jpg) |
 | ![Tuyau](docs/tuyau.jpg) | ![Grand huit](docs/huit.jpg) |
 | ![Bagarre](docs/bagarre.jpg) | ![Règles](docs/regles.jpg) |
+| ![À deux](docs/duo.jpg) | ![Garage](docs/garage.jpg) |
 | ![Pilotes](docs/pilote.jpg) | ![Podium](docs/podium.jpg) |
 
 ## Fabriquer le jeu soi-même
@@ -52,6 +60,7 @@ Tiens un dérapage puis relâche : les étincelles donnent un mini-turbo. Pour u
 Godot 4.8. Les sons et les musiques ne sont pas dans le dépôt : `python tools/make_kart.py` les fabrique (numpy et scipy).
 À chaque envoi sur `main`, GitHub fabrique les trois versions, joue un Grand Prix entier et plusieurs autres courses pour vérifier que tout marche, et met à jour la page « dernier ».
 
-- `scripts/karts.gd` : la course (pilotage, rivaux, objets) ; `kart_pistes.gd` : les circuits et les coupes ; `kart_monde.gd` : les décors
+- `scripts/karts.gd` : la course (pilotage, rivaux, objets) ; `kart_pistes.gd` : les circuits et les coupes ; `kart_monde.gd` : les décors ; `kart_vivant.gd` : les pièges, la vague et le pont
+- `scripts/garage.gd` : ce que les pièces débloquent
 - `scripts/jeu.gd`, `menus.gd`, `hud.gd`, `vitrine.gd` : l'enchaînement du jeu, les menus et l'affichage
 - `tools/marque.py`, `tools/marque.gd` : le logo et les icônes ; `tools/essai.gd` : l'essai automatique
