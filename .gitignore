@@ -1,0 +1,12 @@
+.godot/
+build/
+android/
+addons/
+*.tmp
+export_credentials.cfg
+__pycache__/
+*.jks
+*.keystore
+# Sons et musiques : fabriqués par tools/make_kart.py pendant la compilation.
+assets/sfx/
+assets/music/
