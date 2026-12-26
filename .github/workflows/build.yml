@@ -166,6 +166,12 @@ jobs:
           ~/godot-bin/godot --headless --install-android-build-template --export-debug "Quest" build/quest/TurboToupie_Quest3.apk
           test -s build/quest/TurboToupie_Quest3.apk
 
+      - name: Signer avec la vraie clé
+        env:
+          CLE_SIGNATURE: ${{ secrets.CLE_SIGNATURE }}
+          MDP_SIGNATURE: ${{ secrets.MDP_SIGNATURE }}
+        run: bash .github/scripts/signer.sh build
+
       - name: Vérifier l'APK
         run: |
           OUTILS=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | tail -1)
