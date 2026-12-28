@@ -342,6 +342,7 @@ func apply_graphics() -> void:
 	var echelle: Array = [0.85, 1.0, 1.2, 1.3] if xr_active else [0.8, 1.0, 1.0, 1.5]
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = echelle[q]
+	_menu_net = false
 	gfx_max_scale = echelle[q]
 	gfx_min_scale = 0.8 if q >= 2 else echelle[q]
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
@@ -357,6 +358,30 @@ var gpu_ms := 0.0
 var _gfx_clock := 0.0
 var _gfx_frames := 0
 var _gfx_slow := 0
+
+
+## Dans le casque, un menu ouvert s'affiche toujours en pleine définition : baissée pendant la partie
+## (ou pendant les chargements), elle rendait le texte trouble. La partie retrouve ensuite la sienne.
+var _menu_net := false
+var _menu_baisses := 0
+var _def_partie := 1.0
+
+
+func _nettete_menu() -> void:
+	var ouvert: bool = menus.current != ""
+	if not xr_active or ouvert == _menu_net:
+		return
+	_menu_net = ouvert
+	_menu_baisses = 0
+	_gfx_clock = 0.0
+	_gfx_frames = 0
+	_gfx_slow = 0
+	var vp := get_viewport()
+	if ouvert:
+		_def_partie = vp.scaling_3d_scale
+		vp.scaling_3d_scale = maxf(gfx_max_scale, 1.0)
+	else:
+		vp.scaling_3d_scale = _def_partie
 
 
 ## Définition automatique (casque, HAUT et EXTRA) : baisse si la carte graphique n'a plus le temps, remonte ensuite.
@@ -378,9 +403,18 @@ func _update_dynamic_res(delta: float) -> void:
 	_gfx_clock = 0.0
 	_gfx_frames = 0
 	_gfx_slow = 0
+	var s := vp.scaling_3d_scale
+	if _menu_net:
+		# Menu ouvert : jamais sous 1 (texte net), et on ne remonte plus après trois baisses.
+		if slow > 0.3 and s > 1.0:
+			s -= 0.1
+			_menu_baisses += 1
+		elif slow < 0.02 and _menu_baisses < 3:
+			s += 0.05
+		vp.scaling_3d_scale = clampf(s, 1.0, maxf(gfx_max_scale, 1.0))
+		return
 	if gfx_min_scale >= gfx_max_scale or not xr_active:
 		return
-	var s := vp.scaling_3d_scale
 	if slow > 0.3 or gpu_ms > budget * 0.85:
 		s -= 0.1 if slow > 0.3 else 0.05
 	elif gpu_ms > 0.0 and gpu_ms < budget * 0.55 and slow < 0.02:
@@ -725,6 +759,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 # ------------------------------------------------------------------ boucle
 func _process(delta: float) -> void:
+	_nettete_menu()
 	if xr_active:
 		_menu_du_casque()
 	if not get_tree().paused and not _chargement:
