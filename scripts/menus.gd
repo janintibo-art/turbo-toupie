@@ -9,7 +9,7 @@ const DIFFS := ["FACILE", "NORMAL", "DIFFICILE"]
 const VR_MODES := ["CONFORT", "EXTRÊME"]
 const GFX := ["BAS", "NORMAL", "HAUT", "EXTRA"]
 ## Où chaque menu s'affiche (les autres : panneau au centre).
-const DISPOSITION := {"accueil": "accueil", "coupes": "cote", "circuits": "cote", "reglages": "cote", "plusieurs": "cote", "garage": "cote", "salon": "cote", "recherche": "cote", "confort": "cote", "pilote": "cote", "options": "cote", "aide": "cote", "podium": "cote"}
+const DISPOSITION := {"accueil": "accueil", "coupes": "cote", "circuits": "cote", "reglages": "cote", "plusieurs": "cote", "garage": "cote", "salon": "cote", "recherche": "cote", "confort": "cote", "pilote": "cote", "options": "cote", "aide": "cote", "podium": "podium"}
 
 var jeu: Node
 var hud: Hud

@@ -35,6 +35,8 @@ var _demandes := {}
 var _chargement := false
 
 # Casque
+## Dans le casque, le menu est en face : on tourne le décor pour que le kart soit à sa droite.
+const VR_COTE := deg_to_rad(16.0)
 var xr_active := false
 var vr_sim := false
 var _xr_origin: XROrigin3D
@@ -263,6 +265,9 @@ func _watch_xr_session() -> void:
 	for sig in watch:
 		if xr.has_signal(sig):
 			xr.connect(sig, _on_xr_event.bind(sig, watch[sig]))
+	var recentrage := preload("res://scripts/recentrage.gd").new()
+	add_child(recentrage)
+	recentrage.suivre(xr, recentrer)
 
 
 func _on_xr_event(sig: String, text: String) -> void:
@@ -276,6 +281,8 @@ func _on_xr_event(sig: String, text: String) -> void:
 ## Recentre la vue du casque : on regarde droit devant.
 func recentrer() -> void:
 	if xr_active and not vr_sim:
+		# Sans cet effacement, Godot 4.8 ajoute le nouveau recentrage à l'ancien et le menu part de travers.
+		XRServer.clear_reference_frame()
 		XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
 
 
@@ -402,7 +409,7 @@ func retour_menu(id: String) -> void:
 		ciel.appliquer(Karts.PISTES[i])
 		vitrine.installer(i, menus.kart_pilote, menus.garage.porte)
 		if xr_active:
-			_xr_origin.global_transform = vitrine.poste()
+			_xr_origin.global_transform = vitrine.poste().rotated_local(Vector3.UP, VR_COTE)
 			_vignette.set_shader_parameter("intensity", 0.0)
 			recentrer()
 	audio.allure(1.0)

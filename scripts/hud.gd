@@ -402,7 +402,7 @@ func _faire_menu() -> void:
 	_st_choix.shadow_offset = Vector2(0, 7)
 
 
-## disposition : "accueil" (grand logo, liste à gauche), "cote" (liste à gauche, le pilote reste visible) ou "centre" (panneau).
+## disposition : "accueil" (grand logo, liste à gauche), "cote" (liste à gauche, le pilote reste visible), "podium" ou "centre" (panneau).
 func ouvrir_menu(titre: String, aide: String, disposition: String) -> void:
 	_menu_titre.text = titre
 	_menu_titre.visible = titre != ""
@@ -419,7 +419,7 @@ func ouvrir_menu(titre: String, aide: String, disposition: String) -> void:
 		_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
 		_ancre(_menu, Vector4(0.5, 0.5, 0.5, 0.5), Vector4.ZERO)
-	elif disposition == "cote":
+	elif disposition in ["cote", "podium"]:
 		_menu.custom_minimum_size = Vector2(960, 0)
 		_menu.grow_horizontal = Control.GROW_DIRECTION_END
 		_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -429,6 +429,15 @@ func ouvrir_menu(titre: String, aide: String, disposition: String) -> void:
 		_menu.grow_horizontal = Control.GROW_DIRECTION_END
 		_menu.grow_vertical = Control.GROW_DIRECTION_END
 		_ancre(_menu, Vector4(0, 0, 0, 0), Vector4(150, 462, 150, 462))
+	# Dans le casque, le menu est droit devant ; le décor est tourné pour rester visible à côté (jeu.gd, VR_COTE).
+	# Le podium, lui, reste en face, avec son classement sur le côté.
+	if vr_mode and disposition in ["cote", "accueil"]:
+		_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_menu.anchor_left = 0.5
+		_menu.anchor_right = 0.5
+		_menu.offset_left = 0
+		_menu.offset_right = 0
+		_ancre(_logo, Vector4(0.5, 0, 0.5, 0), Vector4(-420, 14, 420, 448))
 	_menu_desc.custom_minimum_size = Vector2(_menu.custom_minimum_size.x - 72, 0)
 	_menu.visible = true
 	_course.modulate.a = 0.0
