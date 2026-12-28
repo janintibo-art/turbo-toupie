@@ -224,6 +224,9 @@ func _installer_vr(real: bool) -> void:
 	panneau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	panneau.position = Vector3(0, 1.2, -2.8)
 	panneau.rotation.x = deg_to_rad(-8.0)
+	if real and _panneau_net(vp, panneau.transform, q.size):
+		pm.albedo_texture = null
+		panneau.visible = false
 	_xr_origin.add_child(panneau)
 
 	var v := MeshInstance3D.new()
@@ -237,6 +240,25 @@ func _installer_vr(real: bool) -> void:
 	v.material_override = _vignette
 	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_xr_head.add_child(v)
+
+
+## Le panneau des menus et du tableau de bord, affiché directement par le casque : il garde toute sa finesse
+## et suit la tête sans saccade, même quand le décor rame ou se dessine en moins fin.
+## Renvoie faux si le casque ne sait pas le faire (on garde alors le panneau dessiné dans le décor).
+func _panneau_net(vp: SubViewport, ou: Transform3D, taille: Vector2) -> bool:
+	var c := OpenXRCompositionLayerQuad.new()
+	if not c.is_natively_supported():
+		c.free()
+		return false
+	c.quad_size = taille
+	c.alpha_blend = true
+	c.sort_order = 1
+	c.transform = ou
+	c.layer_viewport = vp
+	_xr_origin.add_child(c)
+	# Le casque mélange les transparences plus clair : fond du menu un peu plus opaque.
+	hud._st_panneau.bg_color.a = 0.96
+	return true
 
 
 ## Une manette, vue comme un gros gant blanc de jouet.
